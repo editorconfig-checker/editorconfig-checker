@@ -195,6 +195,106 @@ func TestValidateFile(t *testing.T) {
 	}
 }
 
+func TestValidateFileWithDefinitionCarriageReturnLineEndings(t *testing.T) {
+	definition := func(endOfLine string) *editorconfig.Definition {
+		return &editorconfig.Definition{Raw: map[string]string{
+			"end_of_line":              endOfLine,
+			"indent_style":             "space",
+			"indent_size":              "4",
+			"trim_trailing_whitespace": "true",
+			"max_line_length":          "60",
+		}}
+	}
+
+	tests := []struct {
+		name      string
+		content   string
+		endOfLine string
+		lines     []int
+	}{
+		{
+			// every line is checked on its own, as in a file with LF line endings
+			name:      "cr",
+			content:   "first\r\tindented with a tab\rtrailing space \r   three spaces\rthis line is longer than the sixty characters that are allowed here\r",
+			endOfLine: "cr",
+			lines:     []int{2, 3, 4, 5},
+		},
+		{
+			name:      "cr, uppercase value",
+			content:   "first\r\tindented with a tab\rtrailing space \r   three spaces\rthis line is longer than the sixty characters that are allowed here\r",
+			endOfLine: "CR",
+			lines:     []int{2, 3, 4, 5},
+		},
+		{
+			name:      "lf",
+			content:   "first\n\tindented with a tab\ntrailing space \n   three spaces\nthis line is longer than the sixty characters that are allowed here\n",
+			endOfLine: "lf",
+			lines:     []int{2, 3, 4, 5},
+		},
+		{
+			// a directive only affects the lines it is meant for
+			name:      "cr, disable-line",
+			content:   "first\rtrailing space \rtrailing space // editorconfig-checker-disable-line \rtrailing space \r",
+			endOfLine: "cr",
+			lines:     []int{2, 4},
+		},
+		{
+			name:      "cr, disable-next-line",
+			content:   "// editorconfig-checker-disable-next-line\rtrailing space \rtrailing space \r",
+			endOfLine: "cr",
+			lines:     []int{3},
+		},
+		{
+			name:      "cr, disable and enable",
+			content:   "space \r// editorconfig-checker-disable\rspace \r// editorconfig-checker-enable\rspace \r",
+			endOfLine: "cr",
+			lines:     []int{1, 5},
+		},
+		{
+			// only on the first line does disable-file turn the checks off
+			name:      "cr, disable-file on the second line",
+			content:   "trailing space \r// editorconfig-checker-disable-file\r",
+			endOfLine: "cr",
+			lines:     []int{1},
+		},
+		{
+			name:      "cr, disable-file on the first line",
+			content:   "// editorconfig-checker-disable-file\rtrailing space \r",
+			endOfLine: "cr",
+		},
+		{
+			// a CR inside a line of an LF file is reported once, for the file
+			name:      "lf, carriage return inside a line",
+			content:   "one\rtwo \n",
+			endOfLine: "lf",
+			lines:     []int{-1, 1},
+		},
+	}
+
+	for _, test := range tests {
+		filePath := filepath.Join(t.TempDir(), "file.txt")
+		if err := os.WriteFile(filePath, []byte(test.content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		result := ValidateFileWithDefinition(filePath, *config.NewConfig(nil), definition(test.endOfLine))
+		var lines []int
+		for _, validationError := range result {
+			lines = append(lines, validationError.LineNumber)
+		}
+		if len(lines) != len(test.lines) {
+			t.Errorf("%s: want errors on lines %v, got %v", test.name, test.lines, result)
+			continue
+		}
+		for i := range lines {
+			if lines[i] != test.lines[i] {
+				t.Errorf("%s: want errors on lines %v, got %v", test.name, test.lines, result)
+				break
+			}
+		}
+	}
+}
+
 func TestValidateFileWithDefinitionUppercaseValues(t *testing.T) {
 	filePath := filepath.Join(t.TempDir(), "file.txt")
 	if err := os.WriteFile(filePath, []byte("a\r\n\tb \r\n   c"), 0o644); err != nil {

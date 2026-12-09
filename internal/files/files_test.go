@@ -470,20 +470,34 @@ func TestReadLines(t *testing.T) {
 	longLine := strings.Repeat("a", 128*1024)
 
 	readLinesTests := []struct {
-		content  string
-		expected []string
+		content   string
+		endOfLine string
+		expected  []string
 	}{
-		{"", nil},
-		{"a\nb\n", []string{"a", "b"}},
-		{"a\r\nb\r\n", []string{"a", "b"}},
-		{"a\nb", []string{"a", "b"}},
-		{"a\n" + longLine + "\nb \n", []string{"a", longLine, "b "}},
+		{"", "", nil},
+		{"a\nb\n", "", []string{"a", "b"}},
+		{"a\r\nb\r\n", "", []string{"a", "b"}},
+		{"a\nb", "", []string{"a", "b"}},
+		{"a\n" + longLine + "\nb \n", "", []string{"a", longLine, "b "}},
+		// a lone CR is no line ending unless the file is expected to use it
+		{"a\rb\n", "", []string{"a\rb"}},
+		{"a\rb\n", "lf", []string{"a\rb"}},
+		{"a\rb\r\n", "crlf", []string{"a\rb"}},
+		{"a\rb\n", "unset", []string{"a\rb"}},
+		{"", "cr", nil},
+		{"a\rb\r", "cr", []string{"a", "b"}},
+		{"a\rb", "cr", []string{"a", "b"}},
+		{"a\r\rb\r", "cr", []string{"a", "", "b"}},
+		{"\ra\r", "cr", []string{"", "a"}},
+		{"a\r" + longLine + "\rb \r", "cr", []string{"a", longLine, "b "}},
+		// the other line endings still end a line, a CRLF only once
+		{"a\nb\r\nc\rd", "cr", []string{"a", "b", "c", "d"}},
 	}
 
 	for _, tt := range readLinesTests {
-		actual := ReadLines(tt.content)
+		actual := ReadLines(tt.content, tt.endOfLine)
 		if !reflect.DeepEqual(actual, tt.expected) {
-			t.Errorf("ReadLines(%.20q): expected %.20q, got %.20q", tt.content, tt.expected, actual)
+			t.Errorf("ReadLines(%.20q, %q): expected %.20q, got %.20q", tt.content, tt.endOfLine, tt.expected, actual)
 		}
 	}
 }
