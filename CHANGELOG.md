@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.0.3](https://github.com/editorconfig-checker/editorconfig-checker/compare/v4.0.2...v4.0.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* accept uppercase values for editorconfig properties ([#646](https://github.com/editorconfig-checker/editorconfig-checker/issues/646)) ([66b485a](https://github.com/editorconfig-checker/editorconfig-checker/commit/66b485ab46952b532bf57a48a1644f9f5a650acb))
+* **encoding:** allow backspace control character in text files ([#634](https://github.com/editorconfig-checker/editorconfig-checker/issues/634)) ([a453f70](https://github.com/editorconfig-checker/editorconfig-checker/commit/a453f70e611cf95b97a23242416a02a0ff8cda74)), closes [#591](https://github.com/editorconfig-checker/editorconfig-checker/issues/591)
+* escape file paths and messages in github-actions output ([#654](https://github.com/editorconfig-checker/editorconfig-checker/issues/654)) ([e1f0a3a](https://github.com/editorconfig-checker/editorconfig-checker/commit/e1f0a3acd21c3a2f7d3b001a09a1766c2ceaf4e1))
+* keep checking a file past a line longer than 64 KiB ([#643](https://github.com/editorconfig-checker/editorconfig-checker/issues/643)) ([2d5e114](https://github.com/editorconfig-checker/editorconfig-checker/commit/2d5e114c83580c7683f25fb9820ef9ae6df2d5ed))
+* report an unparsable max_line_length instead of skipping the check ([#659](https://github.com/editorconfig-checker/editorconfig-checker/issues/659)) ([e2cb1f3](https://github.com/editorconfig-checker/editorconfig-checker/commit/e2cb1f3a45a449627c2c5a613319bbaf6bba4ac1))
+* use git ls-files -z so files with non-ASCII names are checked ([#650](https://github.com/editorconfig-checker/editorconfig-checker/issues/650)) ([0d3fd11](https://github.com/editorconfig-checker/editorconfig-checker/commit/0d3fd118e38ea5e609b69647f8124add1d9f6642))
+* use of 'amount of' in user-facing messages ([#662](https://github.com/editorconfig-checker/editorconfig-checker/issues/662)) ([719b7fa](https://github.com/editorconfig-checker/editorconfig-checker/commit/719b7faae4461a1314f524fce9aeeaa2f933aad7))
+
 ## [4.0.2](https://github.com/editorconfig-checker/editorconfig-checker/compare/v4.0.1...v4.0.2) (2026-09-16)
 
 
