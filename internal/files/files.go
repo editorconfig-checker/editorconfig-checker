@@ -211,8 +211,17 @@ func GetFiles(config config.Config) ([]string, error) {
 	return filePaths, nil
 }
 
-// ReadLines returns the lines from a file as a slice
-func ReadLines(content string) []string {
+// ReadLines returns the lines from a file as a slice.
+//
+// A line ends at an LF or a CRLF. A lone CR ends a line only when endOfLine,
+// the end_of_line value of the .editorconfig, is "cr": that is the only case
+// in which the file is expected to use it as its line ending. Anywhere else a
+// lone CR stays part of the line it is in.
+func ReadLines(content string, endOfLine string) []string {
+	if endOfLine == "cr" {
+		return readLinesWithCR(content)
+	}
+
 	var lines []string
 	stringReader := strings.NewReader(content)
 	fileScanner := bufio.NewScanner(stringReader)
@@ -222,6 +231,27 @@ func ReadLines(content string) []string {
 	fileScanner.Buffer(nil, len(content)+1)
 	for fileScanner.Scan() {
 		lines = append(lines, fileScanner.Text())
+	}
+
+	return lines
+}
+
+// readLinesWithCR splits content into lines at every CR, LF or CRLF. Like
+// ReadLines it returns no empty last line for content ending in a line ending.
+func readLinesWithCR(content string) []string {
+	var lines []string
+	for len(content) > 0 {
+		index := strings.IndexAny(content, "\r\n")
+		if index < 0 {
+			lines = append(lines, content)
+			break
+		}
+
+		lines = append(lines, content[:index])
+		if strings.HasPrefix(content[index:], "\r\n") {
+			index++
+		}
+		content = content[index+1:]
 	}
 
 	return lines
