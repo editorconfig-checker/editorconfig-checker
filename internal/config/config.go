@@ -2,6 +2,7 @@
 package config
 
 import (
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -16,6 +17,20 @@ import (
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/utils"
 	// x-release-please-end
 )
+
+//go:embed binary-extensions.json
+var binaryExtensionsJSON []byte
+
+func binaryExtensionPattern() string {
+	var extensions []string
+	if err := json.Unmarshal(binaryExtensionsJSON, &extensions); err != nil {
+		panic(fmt.Errorf("invalid binary-extensions.json: %w", err))
+	}
+	for i, extension := range extensions {
+		extensions[i] = regexp.QuoteMeta(extension)
+	}
+	return `\.(` + strings.Join(extensions, "|") + `)$`
+}
 
 // DefaultExcludes is the regular expression for ignored files
 var DefaultExcludes = strings.Join(defaultExcludes, "|")
@@ -67,41 +82,11 @@ var defaultExcludes = []string{
 	"yarn\\.lock$",
 	// Ansible
 	"(^|/)\\.ansible/",
-	// font files
-	"\\.eot$",
-	"\\.otf$",
-	"\\.ttf$",
-	"\\.woff2?$",
-	// image & video formats
+	binaryExtensionPattern(),
+	// additional binary and image extensions
 	"\\.avif$",
-	"\\.gif$",
-	"\\.ico$",
-	"\\.jpe?g$",
-	"\\.mp4$",
-	"\\.p[bgnp]m$",
-	"\\.png$",
 	"\\.svg$",
-	"\\.tiff?$",
-	"\\.webp$",
-	"\\.wmv$",
-	// other binary or container formats
-	"\\.bak$",
-	"\\.bin$",
-	"\\.docx?$",
-	"\\.exe$",
 	"\\.gpg$",
-	"\\.pdf$",
-	"\\.snap$",
-	"\\.xlsx?$",
-	// archive formats
-	"\\.7z$",
-	"\\.bz2$",
-	"\\.gz$",
-	"\\.jar$",
-	"\\.tar$",
-	"\\.tgz$",
-	"\\.war$",
-	"\\.zip$",
 	// log & (git) patch files
 	"\\.log$",
 	"\\.patch$",

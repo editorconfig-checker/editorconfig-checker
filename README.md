@@ -417,7 +417,11 @@ add x y =
 
 #### Default Excludes
 
-Unless you choose to [ignore them](#ignoring-default-excludes), these paths are excluded automatically:
+By default, files with extensions in [binary-extensions.json](internal/config/binary-extensions.json) are excluded. Matching is case-sensitive and requires a literal dot followed by the extension at the end of the path.
+
+The list comes from [sindresorhus/binary-extensions at commit `8317180`](https://github.com/sindresorhus/binary-extensions/tree/83171806dce9762ae24645e5b5d1344c9bfc9548) under the [MIT license](internal/config/binary-extensions.LICENSE).
+
+The following project rules also apply unless you [ignore the default excludes](#ignoring-default-excludes).
 
 ```txt
 // source control related files and folders
@@ -465,47 +469,18 @@ Unless you choose to [ignore them](#ignoring-default-excludes), these paths are 
 "yarn\\.lock$",
 // Ansible
 "(^|/)\\.ansible/",
-// font files
-"\\.eot$",
-"\\.otf$",
-"\\.ttf$",
-"\\.woff2?$",
-// image & video formats
+// additional binary and image extensions
 "\\.avif$",
-"\\.gif$",
-"\\.ico$",
-"\\.jpe?g$",
-"\\.mp4$",
-"\\.p[bgnp]m$",
-"\\.png$",
 "\\.svg$",
-"\\.tiff?$",
-"\\.webp$",
-"\\.wmv$",
-// other binary or container formats
-"\\.bak$",
-"\\.bin$",
-"\\.docx?$",
-"\\.exe$",
 "\\.gpg$",
-"\\.pdf$",
-"\\.snap$",
-"\\.xlsx?$",
-// archive formats
-"\\.7z$",
-"\\.bz2$",
-"\\.gz$",
-"\\.jar$",
-"\\.tar$",
-"\\.tgz$",
-"\\.war$",
-"\\.zip$",
 // log & (git) patch files
 "\\.log$",
 "\\.patch$",
 // generated or minified CSS and JavaScript files
 "\\.(css|js)\\.map$",
 "min\\.(css|js)$",
+// emacs backup files
+"~$",
 ```
 
 #### Ignoring Default Excludes
