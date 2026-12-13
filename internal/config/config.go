@@ -26,6 +26,8 @@ var defaultExcludes = []string{
 	"(^|/)\\.git/",
 	"(^|/)\\.jj/",
 	// package manager, generated, & lock files
+	// GitHub Actions
+	"(^|/)\\.github/workflows/actions\\.lock$",
 	// Cargo (Rust)
 	"Cargo\\.lock$",
 	"(^|/)target/",

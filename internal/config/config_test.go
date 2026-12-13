@@ -90,7 +90,7 @@ func TestGetExcludesAsRegularExpression(t *testing.T) {
 	}
 
 	actual = c.GetExcludesAsRegularExpression()
-	expected = `testfiles|testdata|(^|/)\.git/|(^|/)\.jj/|Cargo\.lock$|(^|/)target/|composer\.lock$|Gemfile\.lock$|go\.(mod|sum|work|work\.sum)$|gradle/wrapper/gradle-wrapper\.properties$|gradlew(\.bat)?$|(buildscript-)?gradle\.lockfile?$|\.mvn/wrapper/maven-wrapper\.properties$|\.mvn/wrapper/MavenWrapperDownloader\.java$|mvnw(\.cmd)?$|(^|/)node_modules/|npm-shrinkwrap\.json$|package-lock\.json$|Pipfile\.lock$|poetry\.lock$|pnpm-lock\.yaml$|\.terraform\.lock\.hcl$|uv\.lock$|buf\.lock$|\.pnp\.c?js$|\.pnp\.loader\.mjs$|(^|/)\.yarn/|yarn\.lock$|(^|/)\.ansible/|\.eot$|\.otf$|\.ttf$|\.woff2?$|\.avif$|\.gif$|\.ico$|\.jpe?g$|\.mp4$|\.p[bgnp]m$|\.png$|\.svg$|\.tiff?$|\.webp$|\.wmv$|\.bak$|\.bin$|\.docx?$|\.exe$|\.gpg$|\.pdf$|\.snap$|\.xlsx?$|\.7z$|\.bz2$|\.gz$|\.jar$|\.tar$|\.tgz$|\.war$|\.zip$|\.log$|\.patch$|\.(css|js)\.map$|min\.(css|js)$|~$`
+	expected = `testfiles|testdata|(^|/)\.git/|(^|/)\.jj/|(^|/)\.github/workflows/actions\.lock$|Cargo\.lock$|(^|/)target/|composer\.lock$|Gemfile\.lock$|go\.(mod|sum|work|work\.sum)$|gradle/wrapper/gradle-wrapper\.properties$|gradlew(\.bat)?$|(buildscript-)?gradle\.lockfile?$|\.mvn/wrapper/maven-wrapper\.properties$|\.mvn/wrapper/MavenWrapperDownloader\.java$|mvnw(\.cmd)?$|(^|/)node_modules/|npm-shrinkwrap\.json$|package-lock\.json$|Pipfile\.lock$|poetry\.lock$|pnpm-lock\.yaml$|\.terraform\.lock\.hcl$|uv\.lock$|buf\.lock$|\.pnp\.c?js$|\.pnp\.loader\.mjs$|(^|/)\.yarn/|yarn\.lock$|(^|/)\.ansible/|\.eot$|\.otf$|\.ttf$|\.woff2?$|\.avif$|\.gif$|\.ico$|\.jpe?g$|\.mp4$|\.p[bgnp]m$|\.png$|\.svg$|\.tiff?$|\.webp$|\.wmv$|\.bak$|\.bin$|\.docx?$|\.exe$|\.gpg$|\.pdf$|\.snap$|\.xlsx?$|\.7z$|\.bz2$|\.gz$|\.jar$|\.tar$|\.tgz$|\.war$|\.zip$|\.log$|\.patch$|\.(css|js)\.map$|min\.(css|js)$|~$`
 
 	if actual != expected {
 		t.Errorf("expected %s, got %s", expected, actual)
@@ -227,6 +227,8 @@ func TestDefaultExcludesAnchoring(t *testing.T) {
 		"packages/a/node_modules/foo/index.js",
 		"target/debug/main",
 		"crates/a/target/debug/main",
+		".github/workflows/actions.lock",
+		"packages/a/.github/workflows/actions.lock",
 	}
 	for _, path := range excluded {
 		if !re.MatchString(path) {
@@ -237,6 +239,10 @@ func TestDefaultExcludesAnchoring(t *testing.T) {
 	notExcluded := []string{
 		"my_node_modules/foo/index.js",
 		"not_target/main.go",
+		"actions.lock",
+		".github/workflows/actions.lock.example",
+		"docs/my.github/workflows/actions.lock",
+		"docs/.github/fixtures/actions.lock",
 	}
 	for _, path := range notExcluded {
 		if re.MatchString(path) {

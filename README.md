@@ -424,6 +424,8 @@ Unless you choose to [ignore them](#ignoring-default-excludes), these paths are 
 "(^|/)\\.git/",
 "(^|/)\\.jj/",
 // package manager, generated, & lock files
+// GitHub Actions
+"(^|/)\\.github/workflows/actions\\.lock$",
 // Cargo (Rust)
 "Cargo\\.lock$",
 "(^|/)target/",
