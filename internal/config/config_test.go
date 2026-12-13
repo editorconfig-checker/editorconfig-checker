@@ -61,40 +61,34 @@ func TestParsingAnConfigWithoutSettingAFile(t *testing.T) {
 }
 
 func TestGetExcludesAsRegularExpression(t *testing.T) {
-	c := NewConfig(configWithIgnoredDefaults)
-	err := c.Parse()
-	if err != nil {
-		t.Errorf("Should parse without an error, got: %v", err)
+	c := NewConfig(rootConfigFilePath)
+	if err := c.Parse(); err != nil {
+		t.Fatal(err)
 	}
 
-	actual := c.GetExcludesAsRegularExpression()
-	expected := "testfiles"
-
-	if actual != expected {
-		t.Errorf("expected %s, got %s", expected, actual)
+	re := regexp.MustCompile(c.GetExcludesAsRegularExpression())
+	check := func(path string, want bool) {
+		t.Helper()
+		if got := re.MatchString(path); got != want {
+			t.Errorf("IgnoreDefaults=%t: excluded %q = %t, want %t", c.IgnoreDefaults, path, got, want)
+		}
 	}
 
-	c.Exclude = append(c.Exclude, "stuff")
+	check("music/album/song.flac", true)
+	check("video/movie.mkv", true)
+	check("song.flac.txt", false)
+	check("songxflac", false)
+	check("song.FLAC", false)
+	check("image.png", true)
+	check("icon.svg", true)
+	check("src/.git/config", true)
+	check("testfiles/example.txt", true)
+	check("testdata/example.txt", true)
 
-	actual = c.GetExcludesAsRegularExpression()
-	expected = "testfiles|stuff"
-
-	if actual != expected {
-		t.Errorf("expected %s, got %s", expected, actual)
-	}
-
-	c = NewConfig(rootConfigFilePath)
-	err = c.Parse()
-	if err != nil {
-		t.Errorf("Should parse without an error, got: %v", err)
-	}
-
-	actual = c.GetExcludesAsRegularExpression()
-	expected = `testfiles|testdata|(^|/)\.git/|(^|/)\.jj/|Cargo\.lock$|(^|/)target/|composer\.lock$|Gemfile\.lock$|go\.(mod|sum|work|work\.sum)$|gradle/wrapper/gradle-wrapper\.properties$|gradlew(\.bat)?$|(buildscript-)?gradle\.lockfile?$|\.mvn/wrapper/maven-wrapper\.properties$|\.mvn/wrapper/MavenWrapperDownloader\.java$|mvnw(\.cmd)?$|(^|/)node_modules/|npm-shrinkwrap\.json$|package-lock\.json$|Pipfile\.lock$|poetry\.lock$|pnpm-lock\.yaml$|\.terraform\.lock\.hcl$|uv\.lock$|buf\.lock$|\.pnp\.c?js$|\.pnp\.loader\.mjs$|(^|/)\.yarn/|yarn\.lock$|(^|/)\.ansible/|\.eot$|\.otf$|\.ttf$|\.woff2?$|\.avif$|\.gif$|\.ico$|\.jpe?g$|\.mp4$|\.p[bgnp]m$|\.png$|\.svg$|\.tiff?$|\.webp$|\.wmv$|\.bak$|\.bin$|\.docx?$|\.exe$|\.gpg$|\.pdf$|\.snap$|\.xlsx?$|\.7z$|\.bz2$|\.gz$|\.jar$|\.tar$|\.tgz$|\.war$|\.zip$|\.log$|\.patch$|\.(css|js)\.map$|min\.(css|js)$|~$`
-
-	if actual != expected {
-		t.Errorf("expected %s, got %s", expected, actual)
-	}
+	c.IgnoreDefaults = true
+	re = regexp.MustCompile(c.GetExcludesAsRegularExpression())
+	check("music/album/song.flac", false)
+	check("testfiles/example.txt", true)
 }
 
 func TestMerge(t *testing.T) {
