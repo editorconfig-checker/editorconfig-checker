@@ -6,11 +6,11 @@ Maintainers are responsible for the overall health of the project. They are resp
 
 To ensure everyone in the community has the opportunity to share their feedback, ideas, and suggestions, a Pull Request must go through a review process, and must meet the following requirements to be merged:
 
-- **Approval:** At least **2 core team members** must approve the Pull Request.
-- **Open Duration:** The Pull Request must **remain open for at least 72 hours** after the **last commit** to allow for proper review. If any significant changes are made during this time, the 72-hour clock resets to ensure everyone has the chance to review the latest updates.
+- **Approval:** At least **1 core team member** must approve the Pull Request.
+- **Open Duration:** The Pull Request must **remain open for at least 48 hours** after the **last commit** to allow for proper review. If any significant changes are made during this time, the 48-hour clock resets to ensure everyone has the chance to review the latest updates.
 - **CI checks:** The Pull Request must **pass all CI checks**, including tests and build.
 
-**Note:** If a critical bug fix is required, and the Pull Request was approved by at least **3 core team members**, the Pull Request **can be merged before the 72 hours** open duration.
+**Note:** If a critical bug fix is required, and the Pull Request was approved by at least **2 core team members**, the Pull Request **can be merged before the 48 hours** open duration.
 
 The delay serves to:
 
