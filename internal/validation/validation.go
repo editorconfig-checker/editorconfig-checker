@@ -114,6 +114,11 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 		validationErrors = append(validationErrors, validationError)
 	}
 
+	validationError = ValidateMaxLineLengthValue(fileInformation, config)
+	if validationError.Message != nil {
+		validationErrors = append(validationErrors, validationError)
+	}
+
 	var disableNextLineFound bool // used to ignore the line when editorconfig-checker-disable-next-line was found on previous line
 	for lineNumber, line := range lines {
 		// search for editorconfig-checker-enable
@@ -257,22 +262,38 @@ func ValidateTrailingWhitespace(fileInformation files.FileInformation, config co
 	return error.ValidationError{}
 }
 
-// ValidateMaxLineLength runs the max line length validator and processes the error into the proper type
-func ValidateMaxLineLength(fileInformation files.FileInformation, config config.Config) error.ValidationError {
-	rawMaxLineLength := fileInformation.Editorconfig.Raw["max_line_length"]
-	// an unparsable value used to silently turn the check off, so a typo in the
-	// .editorconfig disabled it without any diagnostic
-	if rawMaxLineLength != "" && !config.Disable.MaxLineLength {
-		if _, err := strconv.Atoi(rawMaxLineLength); err != nil {
-			return error.ValidationError{
-				LineNumber: -1,
-				Message:    fmt.Errorf("invalid max_line_length value '%s': expected a whole number", rawMaxLineLength),
-			}
+// parseMaxLineLength returns the max_line_length a file is checked against,
+// whether it is checked, and whether the value is valid. A missing value, `off`
+// (the spec's way to leave line length to the editor) and `unset` are valid
+// and turn the check off; any other value must be a whole number.
+func parseMaxLineLength(def *editorconfig.Definition) (length int, checked bool, valid bool) {
+	switch value := property(def, "max_line_length"); value {
+	case "", "off", "unset":
+		return 0, false, true
+	default:
+		length, err := strconv.Atoi(value)
+		return length, err == nil, err == nil
+	}
+}
+
+// ValidateMaxLineLengthValue reports an invalid max_line_length once per file.
+// An unparsable value used to silently turn the check off, so a typo in the
+// .editorconfig disabled it without any diagnostic.
+func ValidateMaxLineLengthValue(fileInformation files.FileInformation, config config.Config) error.ValidationError {
+	if _, _, valid := parseMaxLineLength(fileInformation.Editorconfig); !valid && !config.Disable.MaxLineLength {
+		return error.ValidationError{
+			LineNumber: -1,
+			Message:    fmt.Errorf("invalid max_line_length value '%s': expected a whole number", fileInformation.Editorconfig.Raw["max_line_length"]),
 		}
 	}
 
-	maxLineLength, err := strconv.Atoi(rawMaxLineLength)
-	if err != nil {
+	return error.ValidationError{}
+}
+
+// ValidateMaxLineLength runs the max line length validator and processes the error into the proper type
+func ValidateMaxLineLength(fileInformation files.FileInformation, config config.Config) error.ValidationError {
+	maxLineLength, checked, _ := parseMaxLineLength(fileInformation.Editorconfig)
+	if !checked {
 		return error.ValidationError{}
 	}
 

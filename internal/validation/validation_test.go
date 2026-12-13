@@ -3,6 +3,7 @@ package validation
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	// x-release-please-start-major
@@ -213,5 +214,44 @@ func TestValidateFileWithDefinitionUppercaseValues(t *testing.T) {
 	result := ValidateFileWithDefinition(filePath, *config.NewConfig(nil), def)
 	if len(result) != 5 {
 		t.Errorf("Should have 5 errors, got %v", result)
+	}
+}
+
+func TestValidateFileWithDefinitionMaxLineLengthValues(t *testing.T) {
+	filePath := filepath.Join(t.TempDir(), "file.txt")
+	if err := os.WriteFile(filePath, []byte("first line\nsecond line\nok\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		value   string
+		disable bool
+		lines   []int
+	}{
+		// `off` leaves line length to the editor, and `unset` removes the
+		// property: neither is checked
+		{value: "off"},
+		{value: "OFF"},
+		{value: "unset"},
+		{value: "Unset"},
+		{value: "4", lines: []int{1, 2}},
+		// an invalid value is reported once for the file, not once per line
+		{value: "2px", lines: []int{-1}},
+		{value: "2px", disable: true},
+	}
+
+	for _, test := range tests {
+		configuration := config.NewConfig(nil)
+		configuration.Disable.MaxLineLength = test.disable
+		def := &editorconfig.Definition{Raw: map[string]string{"max_line_length": test.value}}
+
+		result := ValidateFileWithDefinition(filePath, *configuration, def)
+		var lines []int
+		for _, validationError := range result {
+			lines = append(lines, validationError.LineNumber)
+		}
+		if !slices.Equal(lines, test.lines) {
+			t.Errorf("max_line_length = %s (disabled: %v): want errors on lines %v, got %v", test.value, test.disable, test.lines, result)
+		}
 	}
 }
