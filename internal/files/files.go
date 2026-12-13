@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/gabriel-vasile/mimetype"
@@ -48,6 +49,28 @@ func IsExcluded(filePath string, config config.Config) (bool, error) {
 		return true, err
 	}
 	return re.MatchString(relativeFilePath), nil
+}
+
+// GetMatchingExclude returns the exclude pattern matching the given file path, if excluded.
+func GetMatchingExclude(filePath string, config config.Config) (string, bool, error) {
+	isExcluded, err := IsExcluded(filePath, config)
+	if err != nil || !isExcluded {
+		return "", false, err
+	}
+
+	relativeFilePath, _ := GetRelativePath(filePath)
+
+	for _, pattern := range config.GetExcludePatterns() {
+		re, err := regexp.Compile(pattern)
+		if err != nil {
+			continue
+		}
+		if re.MatchString(relativeFilePath) {
+			return pattern, true, nil
+		}
+	}
+
+	return "", true, nil
 }
 
 // AddToFiles adds a file to a slice if it isn't already in there
@@ -166,6 +189,7 @@ func GetFiles(config config.Config) ([]string, error) {
 
 	// Handle explicit passed files
 	if len(config.PassedFiles) != 0 {
+		seenSkipped := make(map[string]bool)
 		for _, passedFile := range config.PassedFiles {
 			resolved, err := resolvePassedFile(passedFile)
 			if err != nil {
@@ -179,9 +203,31 @@ func GetFiles(config config.Config) ([]string, error) {
 					}
 					filePaths = append(filePaths, files...)
 				} else {
-					filePaths, err = AddToFiles(filePaths, entry, config)
+					pattern, isExcluded, err := GetMatchingExclude(entry, config)
 					if err != nil {
 						return filePaths, err
+					}
+					if isExcluded {
+						relPath, relErr := GetRelativePath(entry)
+						dedupKey := entry
+						if relErr == nil {
+							dedupKey = relPath
+						}
+						if !seenSkipped[dedupKey] {
+							seenSkipped[dedupKey] = true
+							if config.Logger != nil {
+								if pattern != "" {
+									config.Logger.Warning("skipped: %s (excluded by pattern %s)", entry, pattern)
+								} else {
+									config.Logger.Warning("skipped: %s (excluded)", entry)
+								}
+							}
+						}
+					} else {
+						filePaths, err = AddToFiles(filePaths, entry, config)
+						if err != nil {
+							return filePaths, err
+						}
 					}
 				}
 			}
@@ -190,7 +236,10 @@ func GetFiles(config config.Config) ([]string, error) {
 		return filePaths, nil
 	}
 
-	byteArray, err := exec.Command("git", "ls-files", "--cached", "--others", "--exclude-standard").Output()
+	// -z makes git print the paths verbatim and NUL-terminated. Without it, paths
+	// with unusual characters (by default any non-ASCII one, see core.quotePath)
+	// are printed quoted and escaped, and no such file would be found.
+	byteArray, err := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
 	if err != nil {
 		// It is not a git repository.
 		cwd, err := os.Getwd()
@@ -201,7 +250,7 @@ func GetFiles(config config.Config) ([]string, error) {
 		return GetFilesFromDirectory(cwd, config)
 	}
 
-	filesSlice := strings.SplitSeq(string(byteArray[:]), "\n")
+	filesSlice := strings.SplitSeq(string(byteArray[:]), "\x00")
 
 	for filePath := range filesSlice {
 		if len(filePath) > 0 {
@@ -221,8 +270,17 @@ func GetFiles(config config.Config) ([]string, error) {
 	return filePaths, nil
 }
 
-// ReadLines returns the lines from a file as a slice
-func ReadLines(content string) []string {
+// ReadLines returns the lines from a file as a slice.
+//
+// A line ends at an LF or a CRLF. A lone CR ends a line only when endOfLine,
+// the end_of_line value of the .editorconfig, is "cr": that is the only case
+// in which the file is expected to use it as its line ending. Anywhere else a
+// lone CR stays part of the line it is in.
+func ReadLines(content string, endOfLine string) []string {
+	if endOfLine == "cr" {
+		return readLinesWithCR(content)
+	}
+
 	var lines []string
 	stringReader := strings.NewReader(content)
 	fileScanner := bufio.NewScanner(stringReader)
@@ -232,6 +290,27 @@ func ReadLines(content string) []string {
 	fileScanner.Buffer(nil, len(content)+1)
 	for fileScanner.Scan() {
 		lines = append(lines, fileScanner.Text())
+	}
+
+	return lines
+}
+
+// readLinesWithCR splits content into lines at every CR, LF or CRLF. Like
+// ReadLines it returns no empty last line for content ending in a line ending.
+func readLinesWithCR(content string) []string {
+	var lines []string
+	for len(content) > 0 {
+		index := strings.IndexAny(content, "\r\n")
+		if index < 0 {
+			lines = append(lines, content)
+			break
+		}
+
+		lines = append(lines, content[:index])
+		if strings.HasPrefix(content[index:], "\r\n") {
+			index++
+		}
+		content = content[index+1:]
 	}
 
 	return lines
@@ -303,7 +382,11 @@ func GetRelativePath(filePath string) (string, error) {
 
 	cwd = filepath.FromSlash(cwd)
 	rel, err := filepath.Rel(cwd, filePath)
-	return filepath.ToSlash(rel), err
+	if err != nil {
+		return filepath.ToSlash(filepath.Clean(filePath)), nil
+	}
+
+	return filepath.ToSlash(rel), nil
 }
 
 // IsAllowedContentType returns whether the contentType is

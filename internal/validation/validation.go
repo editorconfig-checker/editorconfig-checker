@@ -3,6 +3,7 @@ package validation
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"regexp"
 	"runtime"
@@ -88,7 +89,7 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 			break
 		}
 	}
-	lines := files.ReadLines(fileContent)
+	lines := files.ReadLines(fileContent, property(def, "end_of_line"))
 
 	// return if first line contains editorconfig-checker-disable-file
 	if len(lines) == 0 || strings.Contains(lines[0], directiveDisableFile) {
@@ -109,6 +110,11 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 
 	fileInformation = files.FileInformation{Content: fileContent, FilePath: filePath, Editorconfig: def}
 	validationError = ValidateCharset(fileInformation, config, charset)
+	if validationError.Message != nil {
+		validationErrors = append(validationErrors, validationError)
+	}
+
+	validationError = ValidateMaxLineLengthValue(fileInformation, config)
 	if validationError.Message != nil {
 		validationErrors = append(validationErrors, validationError)
 	}
@@ -187,9 +193,15 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 	return validationErrors
 }
 
+// property returns the value of a property from the editorconfig definition in lowercase,
+// since the values of the known properties are case-insensitive
+func property(def *editorconfig.Definition, key string) string {
+	return strings.ToLower(def.Raw[key])
+}
+
 // ValidateFinalNewline runs the final newline validator and processes the error into the proper type
 func ValidateFinalNewline(fileInformation files.FileInformation, config config.Config) error.ValidationError {
-	endOfLine := fileInformation.Editorconfig.Raw["end_of_line"]
+	endOfLine := property(fileInformation.Editorconfig, "end_of_line")
 	if config.Disable.EndOfLine {
 		// A disabled end-of-line check must not make the final-newline check
 		// enforce the configured line-ending representation as a side effect.
@@ -197,7 +209,7 @@ func ValidateFinalNewline(fileInformation files.FileInformation, config config.C
 	}
 	if currentError := validators.FinalNewline(
 		fileInformation.Content,
-		fileInformation.Editorconfig.Raw["insert_final_newline"],
+		property(fileInformation.Editorconfig, "insert_final_newline"),
 		endOfLine); !config.Disable.InsertFinalNewline && currentError != nil {
 		config.Logger.Verbose("Final newline error found in %s", fileInformation.FilePath)
 		return error.ValidationError{LineNumber: -1, Message: currentError}
@@ -210,7 +222,7 @@ func ValidateFinalNewline(fileInformation files.FileInformation, config config.C
 func ValidateLineEnding(fileInformation files.FileInformation, config config.Config) error.ValidationError {
 	if currentError := validators.LineEnding(
 		fileInformation.Content,
-		fileInformation.Editorconfig.Raw["end_of_line"]); !config.Disable.EndOfLine && currentError != nil {
+		property(fileInformation.Editorconfig, "end_of_line")); !config.Disable.EndOfLine && currentError != nil {
 		config.Logger.Verbose("Line ending error found in %s", fileInformation.FilePath)
 		return error.ValidationError{LineNumber: -1, Message: currentError}
 	}
@@ -229,7 +241,7 @@ func ValidateIndentation(fileInformation files.FileInformation, config config.Co
 
 	if currentError := validators.Indentation(
 		fileInformation.Line,
-		fileInformation.Editorconfig.Raw["indent_style"],
+		property(fileInformation.Editorconfig, "indent_style"),
 		indentSize, config); !config.Disable.Indentation && currentError != nil {
 		config.Logger.Verbose("Indentation error found in %s on line %d", fileInformation.FilePath, fileInformation.LineNumber)
 		return error.ValidationError{LineNumber: fileInformation.LineNumber + 1, Message: currentError}
@@ -242,7 +254,7 @@ func ValidateIndentation(fileInformation files.FileInformation, config config.Co
 func ValidateTrailingWhitespace(fileInformation files.FileInformation, config config.Config) error.ValidationError {
 	if currentError := validators.TrailingWhitespace(
 		fileInformation.Line,
-		fileInformation.Editorconfig.Raw["trim_trailing_whitespace"] == "true"); !config.Disable.TrimTrailingWhitespace && currentError != nil {
+		property(fileInformation.Editorconfig, "trim_trailing_whitespace") == "true"); !config.Disable.TrimTrailingWhitespace && currentError != nil {
 		config.Logger.Verbose("Trailing whitespace error found in %s on line %d", fileInformation.FilePath, fileInformation.LineNumber)
 		return error.ValidationError{LineNumber: fileInformation.LineNumber + 1, Message: currentError}
 	}
@@ -250,14 +262,42 @@ func ValidateTrailingWhitespace(fileInformation files.FileInformation, config co
 	return error.ValidationError{}
 }
 
+// parseMaxLineLength returns the max_line_length a file is checked against,
+// whether it is checked, and whether the value is valid. A missing value, `off`
+// (the spec's way to leave line length to the editor) and `unset` are valid
+// and turn the check off; any other value must be a whole number.
+func parseMaxLineLength(def *editorconfig.Definition) (length int, checked bool, valid bool) {
+	switch value := property(def, "max_line_length"); value {
+	case "", "off", "unset":
+		return 0, false, true
+	default:
+		length, err := strconv.Atoi(value)
+		return length, err == nil, err == nil
+	}
+}
+
+// ValidateMaxLineLengthValue reports an invalid max_line_length once per file.
+// An unparsable value used to silently turn the check off, so a typo in the
+// .editorconfig disabled it without any diagnostic.
+func ValidateMaxLineLengthValue(fileInformation files.FileInformation, config config.Config) error.ValidationError {
+	if _, _, valid := parseMaxLineLength(fileInformation.Editorconfig); !valid && !config.Disable.MaxLineLength {
+		return error.ValidationError{
+			LineNumber: -1,
+			Message:    fmt.Errorf("invalid max_line_length value '%s': expected a whole number", fileInformation.Editorconfig.Raw["max_line_length"]),
+		}
+	}
+
+	return error.ValidationError{}
+}
+
 // ValidateMaxLineLength runs the max line length validator and processes the error into the proper type
 func ValidateMaxLineLength(fileInformation files.FileInformation, config config.Config) error.ValidationError {
-	maxLineLength, err := strconv.Atoi(fileInformation.Editorconfig.Raw["max_line_length"])
-	if err != nil {
+	maxLineLength, checked, _ := parseMaxLineLength(fileInformation.Editorconfig)
+	if !checked {
 		return error.ValidationError{}
 	}
 
-	charSet := fileInformation.Editorconfig.Raw["charset"]
+	charSet := property(fileInformation.Editorconfig, "charset")
 
 	if currentError := validators.MaxLineLength(fileInformation.Line, maxLineLength, charSet); !config.Disable.MaxLineLength && currentError != nil {
 		config.Logger.Verbose("Max line length error found in %s on %d", fileInformation.FilePath, fileInformation.LineNumber)
@@ -270,7 +310,7 @@ func ValidateMaxLineLength(fileInformation files.FileInformation, config config.
 // ValidateCharset runs the charset validator and processes the error into the proper type
 func ValidateCharset(fileInformation files.FileInformation, config config.Config, charset string) error.ValidationError {
 	if currentError := validators.Charset(
-		fileInformation.Editorconfig.Raw["charset"],
+		property(fileInformation.Editorconfig, "charset"),
 		charset); !config.Disable.Charset && currentError != nil {
 		config.Logger.Verbose("Wrong charset found in %s", fileInformation.FilePath)
 		return error.ValidationError{LineNumber: -1, Message: currentError}
