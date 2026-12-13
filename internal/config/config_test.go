@@ -61,40 +61,38 @@ func TestParsingAnConfigWithoutSettingAFile(t *testing.T) {
 }
 
 func TestGetExcludesAsRegularExpression(t *testing.T) {
-	c := NewConfig(configWithIgnoredDefaults)
-	err := c.Parse()
-	if err != nil {
-		t.Errorf("Should parse without an error, got: %v", err)
+	c := NewConfig(rootConfigFilePath)
+	if err := c.Parse(); err != nil {
+		t.Fatal(err)
 	}
 
-	actual := c.GetExcludesAsRegularExpression()
-	expected := "testfiles"
-
-	if actual != expected {
-		t.Errorf("expected %s, got %s", expected, actual)
+	re := regexp.MustCompile(c.GetExcludesAsRegularExpression())
+	check := func(path string, want bool) {
+		t.Helper()
+		if got := re.MatchString(path); got != want {
+			t.Errorf("IgnoreDefaults=%t: excluded %q = %t, want %t", c.IgnoreDefaults, path, got, want)
+		}
 	}
 
-	c.Exclude = append(c.Exclude, "stuff")
+	check("music/album/song.flac", true)
+	check("video/movie.mkv", true)
+	check("song.flac.txt", false)
+	check("songxflac", false)
+	check("song.FLAC", false)
+	check("image.png", true)
+	check("icon.svg", true)
+	check("src/.git/config", true)
+	check("testfiles/example.txt", true)
+	check("testdata/example.txt", true)
+	check(".github/workflows/actions.lock", true)
+	check("project/.github/workflows/actions.lock", true)
+	check(".github/workflows/ci.yml", false)
+	check("actions.lock", false)
 
-	actual = c.GetExcludesAsRegularExpression()
-	expected = "testfiles|stuff"
-
-	if actual != expected {
-		t.Errorf("expected %s, got %s", expected, actual)
-	}
-
-	c = NewConfig(rootConfigFilePath)
-	err = c.Parse()
-	if err != nil {
-		t.Errorf("Should parse without an error, got: %v", err)
-	}
-
-	actual = c.GetExcludesAsRegularExpression()
-	expected = `testfiles|testdata|(^|/)\.git/|(^|/)\.jj/|(^|/)\.github/workflows/actions\.lock$|Cargo\.lock$|(^|/)target/|composer\.lock$|Gemfile\.lock$|go\.(mod|sum|work|work\.sum)$|gradle/wrapper/gradle-wrapper\.properties$|gradlew(\.bat)?$|(buildscript-)?gradle\.lockfile?$|\.mvn/wrapper/maven-wrapper\.properties$|\.mvn/wrapper/MavenWrapperDownloader\.java$|mvnw(\.cmd)?$|(^|/)node_modules/|npm-shrinkwrap\.json$|package-lock\.json$|Pipfile\.lock$|poetry\.lock$|pnpm-lock\.yaml$|\.terraform\.lock\.hcl$|uv\.lock$|buf\.lock$|\.pnp\.c?js$|\.pnp\.loader\.mjs$|(^|/)\.yarn/|yarn\.lock$|(^|/)\.ansible/|\.eot$|\.otf$|\.ttf$|\.woff2?$|\.avif$|\.gif$|\.ico$|\.jpe?g$|\.mp4$|\.p[bgnp]m$|\.png$|\.svg$|\.tiff?$|\.webp$|\.wmv$|\.bak$|\.bin$|\.docx?$|\.exe$|\.gpg$|\.pdf$|\.snap$|\.xlsx?$|\.7z$|\.bz2$|\.gz$|\.jar$|\.tar$|\.tgz$|\.war$|\.zip$|\.log$|\.patch$|\.(css|js)\.map$|min\.(css|js)$|~$`
-
-	if actual != expected {
-		t.Errorf("expected %s, got %s", expected, actual)
-	}
+	c.IgnoreDefaults = true
+	re = regexp.MustCompile(c.GetExcludesAsRegularExpression())
+	check("music/album/song.flac", false)
+	check("testfiles/example.txt", true)
 }
 
 func TestMerge(t *testing.T) {
@@ -248,5 +246,49 @@ func TestDefaultExcludesAnchoring(t *testing.T) {
 		if re.MatchString(path) {
 			t.Errorf("expected %q to not match the default excludes", path)
 		}
+	}
+}
+
+func TestGetExcludePatterns(t *testing.T) {
+	c := Config{}
+	patterns := c.GetExcludePatterns()
+	if len(patterns) == 0 {
+		t.Fatalf("expected default exclude patterns, got empty slice")
+	}
+	if patterns[0] != "(^|/)\\.git/" {
+		t.Errorf("expected first pattern to be (^|/)\\.git/, got %s", patterns[0])
+	}
+
+	c.Exclude = []string{"custom_exclude"}
+	patternsWithCustom := c.GetExcludePatterns()
+	if len(patternsWithCustom) != len(patterns)+1 {
+		t.Errorf("expected %d patterns, got %d", len(patterns)+1, len(patternsWithCustom))
+	}
+	if patternsWithCustom[0] != "custom_exclude" {
+		t.Errorf("expected first pattern to be custom_exclude, got %s", patternsWithCustom[0])
+	}
+
+	c.IgnoreDefaults = true
+	patternsIgnoreDefaults := c.GetExcludePatterns()
+	if len(patternsIgnoreDefaults) != 1 || patternsIgnoreDefaults[0] != "custom_exclude" {
+		t.Errorf("expected only custom_exclude, got %v", patternsIgnoreDefaults)
+	}
+
+	c.Exclude = nil
+	patternsEmpty := c.GetExcludePatterns()
+	if len(patternsEmpty) != 0 {
+		t.Errorf("expected empty patterns when ignoring defaults without custom excludes, got %v", patternsEmpty)
+	}
+}
+
+func TestDefaultExcludesList(t *testing.T) {
+	list := DefaultExcludesList()
+	if len(list) == 0 {
+		t.Fatalf("expected non-empty default excludes list")
+	}
+	list[0] = "modified"
+	secondList := DefaultExcludesList()
+	if secondList[0] == "modified" {
+		t.Errorf("DefaultExcludesList should return an isolated copy")
 	}
 }

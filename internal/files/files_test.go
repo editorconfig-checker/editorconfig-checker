@@ -1,6 +1,7 @@
 package files
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -52,6 +53,56 @@ func TestGetContentType(t *testing.T) {
 	expected = ""
 	if contentType != expected {
 		t.Errorf("GetContentType(%q): expected %v, got %v", inputFile, expected, contentType)
+	}
+}
+
+// writeUnreadableFile creates a non-empty file in dir that cannot be opened for reading
+func writeUnreadableFile(t *testing.T, dir string) string {
+	t.Helper()
+	filePath := filepath.Join(dir, "unreadable.txt")
+	if err := os.WriteFile(filePath, []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filePath, 0); err != nil {
+		t.Fatal(err)
+	}
+	// root can still read the file, and so can Windows, which only sets the read-only attribute
+	if f, err := os.Open(filePath); err == nil {
+		f.Close()
+		t.Skip("the file is still readable after removing its permissions")
+	}
+	return filePath
+}
+
+func TestGetContentTypeUnreadableFile(t *testing.T) {
+	filePath := writeUnreadableFile(t, t.TempDir())
+
+	_, err := GetContentType(filePath)
+	if err == nil {
+		t.Errorf("GetContentType(%q): expected an error, got nil", filePath)
+	}
+}
+
+func TestAddToFilesUnreadableFile(t *testing.T) {
+	filePath := writeUnreadableFile(t, t.TempDir())
+
+	_, err := AddToFiles([]string{}, filePath, *config.NewConfig(nil))
+	if err == nil {
+		t.Errorf("AddToFiles(%q): expected an error, got nil", filePath)
+	}
+}
+
+func TestGetFilesUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	filePath := writeUnreadableFile(t, dir)
+
+	for _, passedFile := range []string{filePath, dir} {
+		cfg := config.NewConfig(nil)
+		cfg.PassedFiles = []string{passedFile}
+
+		if _, err := GetFiles(*cfg); err == nil {
+			t.Errorf("GetFiles(%q): expected an error, got nil", passedFile)
+		}
 	}
 }
 
@@ -109,6 +160,14 @@ func TestGetRelativePath(t *testing.T) {
 	}
 
 	if runtime.GOOS == "windows" {
+		crossDrivePath := "Z:\\there\\drive\\file.txt"
+		relCross, err := GetRelativePath(crossDrivePath)
+		if err != nil {
+			t.Errorf("GetRelativePath cross-drive unexpected error: %v", err)
+		}
+		if relCross != "Z:/there/drive/file.txt" {
+			t.Errorf("GetRelativePath cross-drive expected Z:/there/drive/file.txt, got %s", relCross)
+		}
 		t.Skip("Windows fails if current directory is deleted")
 	}
 
@@ -183,7 +242,10 @@ func TestAddToFiles(t *testing.T) {
 	}
 
 	for _, tt := range addToFilesTests {
-		actual := AddToFiles(tt.filePaths, tt.filePath, tt.config)
+		actual, err := AddToFiles(tt.filePaths, tt.filePath, tt.config)
+		if err != nil {
+			t.Errorf("AddToFiles(%s, %s, %+v): expected nil, got %s", tt.filePaths, tt.filePath, tt.config, err.Error())
+		}
 
 		if !reflect.DeepEqual(actual, tt.expected) {
 			t.Error(actual)
@@ -403,6 +465,253 @@ func TestGetFilesGlobMatchesDirectory(t *testing.T) {
 	}
 }
 
+func TestGetMatchingExclude(t *testing.T) {
+	cfg := config.NewConfig(nil)
+
+	testCases := []struct {
+		path            string
+		expectedPattern string
+		expectedMatch   bool
+	}{
+		{"changes.patch", `\.patch$`, true},
+		{"dir/build.log", `\.log$`, true},
+		{"node_modules/index.js", `(^|/)node_modules/`, true},
+		{"src/index.js", "", false},
+		{"main.go", "", false},
+	}
+
+	for _, tc := range testCases {
+		pattern, isExcluded, err := GetMatchingExclude(tc.path, *cfg)
+		if err != nil {
+			t.Errorf("GetMatchingExclude(%q): unexpected error: %v", tc.path, err)
+		}
+		if isExcluded != tc.expectedMatch {
+			t.Errorf("GetMatchingExclude(%q): expected match %v, got %v", tc.path, tc.expectedMatch, isExcluded)
+		}
+		if pattern != tc.expectedPattern {
+			t.Errorf("GetMatchingExclude(%q): expected pattern %q, got %q", tc.path, tc.expectedPattern, pattern)
+		}
+	}
+
+	customCfg := config.NewConfig(nil)
+	customCfg.Exclude = []string{`custom/.*`}
+	pattern, isExcluded, err := GetMatchingExclude("custom/file.txt", *customCfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !isExcluded || pattern != `custom/.*` {
+		t.Errorf("expected match for custom pattern, got pattern %q, match %v", pattern, isExcluded)
+	}
+
+	ignoreDefaultsCfg := config.NewConfig(nil)
+	ignoreDefaultsCfg.IgnoreDefaults = true
+	pattern, isExcluded, err = GetMatchingExclude("changes.patch", *ignoreDefaultsCfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if isExcluded {
+		t.Errorf("expected no match when IgnoreDefaults is true, got pattern %q", pattern)
+	}
+
+	invalidCfg := config.NewConfig(nil)
+	invalidCfg.Exclude = []string{"["}
+	_, _, err = GetMatchingExclude("main.go", *invalidCfg)
+	if err == nil {
+		t.Errorf("expected error for invalid regex pattern, got nil")
+	}
+
+	splitCfg := config.NewConfig(nil)
+	splitCfg.IgnoreDefaults = true
+	splitCfg.Exclude = []string{"(", ")"}
+	pattern, isExcluded, err = GetMatchingExclude("main.go", *splitCfg)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !isExcluded || pattern != "" {
+		t.Errorf("expected isExcluded=true and pattern=\"\", got match=%v, pattern=%q", isExcluded, pattern)
+	}
+}
+
+func TestGetFilesExplicitExcludedFile(t *testing.T) {
+	dir := t.TempDir()
+	patchFile := filepath.Join(dir, "changes.patch")
+	if err := os.WriteFile(patchFile, []byte("diff content\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	validFile := filepath.Join(dir, "valid.txt")
+	if err := os.WriteFile(validFile, []byte("valid content\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("single explicit excluded file emits warning", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.NoColor = true
+		cfg.PassedFiles = []string{patchFile}
+		buf := new(bytes.Buffer)
+		cfg.Logger.SetWriter(buf)
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 0 {
+			t.Errorf("expected 0 files, got %v", files)
+		}
+		output := buf.String()
+		expectedWarning := "skipped: " + patchFile + " (excluded by pattern \\.patch$)"
+		if !strings.Contains(output, expectedWarning) {
+			t.Errorf("expected warning %q in output, got: %q", expectedWarning, output)
+		}
+	})
+
+	t.Run("multiple explicit files only includes non-excluded", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.NoColor = true
+		cfg.PassedFiles = []string{patchFile, validFile}
+		buf := new(bytes.Buffer)
+		cfg.Logger.SetWriter(buf)
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 1 || files[0] != validFile {
+			t.Errorf("expected [%s], got %v", validFile, files)
+		}
+		output := buf.String()
+		expectedWarning := "skipped: " + patchFile + " (excluded by pattern \\.patch$)"
+		if !strings.Contains(output, expectedWarning) {
+			t.Errorf("expected warning %q in output, got: %q", expectedWarning, output)
+		}
+	})
+
+	t.Run("duplicate explicit excluded file warns only once", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.NoColor = true
+		cfg.PassedFiles = []string{patchFile, patchFile}
+		buf := new(bytes.Buffer)
+		cfg.Logger.SetWriter(buf)
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 0 {
+			t.Errorf("expected 0 files, got %v", files)
+		}
+		output := buf.String()
+		expectedWarning := "skipped: " + patchFile + " (excluded by pattern \\.patch$)"
+		if strings.Count(output, expectedWarning) != 1 {
+			t.Errorf("expected warning exactly once, got count %d in %q", strings.Count(output, expectedWarning), output)
+		}
+	})
+
+	t.Run("custom exclude pattern warning", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.NoColor = true
+		cfg.Exclude = []string{`valid\.txt$`}
+		cfg.PassedFiles = []string{validFile}
+		buf := new(bytes.Buffer)
+		cfg.Logger.SetWriter(buf)
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 0 {
+			t.Errorf("expected 0 files, got %v", files)
+		}
+		output := buf.String()
+		expectedWarning := "skipped: " + validFile + " (excluded by pattern valid\\.txt$)"
+		if !strings.Contains(output, expectedWarning) {
+			t.Errorf("expected warning %q in output, got: %q", expectedWarning, output)
+		}
+	})
+
+	t.Run("empty matching pattern warning", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.NoColor = true
+		cfg.IgnoreDefaults = true
+		cfg.Exclude = []string{"(", ")"}
+		cfg.PassedFiles = []string{validFile}
+		buf := new(bytes.Buffer)
+		cfg.Logger.SetWriter(buf)
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 0 {
+			t.Errorf("expected 0 files, got %v", files)
+		}
+		output := buf.String()
+		expectedWarning := "skipped: " + validFile + " (excluded)"
+		if !strings.Contains(output, expectedWarning) {
+			t.Errorf("expected warning %q in output, got: %q", expectedWarning, output)
+		}
+	})
+
+	t.Run("invalid exclude pattern returns error", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.Exclude = []string{"["}
+		cfg.PassedFiles = []string{validFile}
+		_, err := GetFiles(*cfg)
+		if err == nil {
+			t.Errorf("expected error when exclude regex is invalid")
+		}
+	})
+
+	t.Run("nil logger does not panic when skipping excluded file", func(t *testing.T) {
+		cfg := config.NewConfig(nil)
+		cfg.Logger = nil
+		cfg.PassedFiles = []string{patchFile}
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 0 {
+			t.Errorf("expected 0 files, got %v", files)
+		}
+	})
+
+	t.Run("relative explicit excluded file emits warning", func(t *testing.T) {
+		tempDir := t.TempDir()
+		cwd, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		relDir, err := filepath.Rel(cwd, tempDir)
+		if err != nil {
+			t.Skip("cannot form relative path across drives")
+		}
+
+		relPatch := filepath.Join(relDir, "relative.patch")
+		if err := os.WriteFile(filepath.Join(tempDir, "relative.patch"), []byte("diff\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		cfg := config.NewConfig(nil)
+		cfg.NoColor = true
+		cfg.PassedFiles = []string{relPatch}
+		buf := new(bytes.Buffer)
+		cfg.Logger.SetWriter(buf)
+
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(files) != 0 {
+			t.Errorf("expected 0 files, got %v", files)
+		}
+		output := buf.String()
+		expectedWarning := "skipped: " + relPatch + " (excluded by pattern \\.patch$)"
+		if !strings.Contains(output, expectedWarning) {
+			t.Errorf("expected warning %q in output, got: %q", expectedWarning, output)
+		}
+	})
+}
+
 func setup() {
 	const testResultsJSON = "../encoding/test-results.json"
 
@@ -470,20 +779,34 @@ func TestReadLines(t *testing.T) {
 	longLine := strings.Repeat("a", 128*1024)
 
 	readLinesTests := []struct {
-		content  string
-		expected []string
+		content   string
+		endOfLine string
+		expected  []string
 	}{
-		{"", nil},
-		{"a\nb\n", []string{"a", "b"}},
-		{"a\r\nb\r\n", []string{"a", "b"}},
-		{"a\nb", []string{"a", "b"}},
-		{"a\n" + longLine + "\nb \n", []string{"a", longLine, "b "}},
+		{"", "", nil},
+		{"a\nb\n", "", []string{"a", "b"}},
+		{"a\r\nb\r\n", "", []string{"a", "b"}},
+		{"a\nb", "", []string{"a", "b"}},
+		{"a\n" + longLine + "\nb \n", "", []string{"a", longLine, "b "}},
+		// a lone CR is no line ending unless the file is expected to use it
+		{"a\rb\n", "", []string{"a\rb"}},
+		{"a\rb\n", "lf", []string{"a\rb"}},
+		{"a\rb\r\n", "crlf", []string{"a\rb"}},
+		{"a\rb\n", "unset", []string{"a\rb"}},
+		{"", "cr", nil},
+		{"a\rb\r", "cr", []string{"a", "b"}},
+		{"a\rb", "cr", []string{"a", "b"}},
+		{"a\r\rb\r", "cr", []string{"a", "", "b"}},
+		{"\ra\r", "cr", []string{"", "a"}},
+		{"a\r" + longLine + "\rb \r", "cr", []string{"a", longLine, "b "}},
+		// the other line endings still end a line, a CRLF only once
+		{"a\nb\r\nc\rd", "cr", []string{"a", "b", "c", "d"}},
 	}
 
 	for _, tt := range readLinesTests {
-		actual := ReadLines(tt.content)
+		actual := ReadLines(tt.content, tt.endOfLine)
 		if !reflect.DeepEqual(actual, tt.expected) {
-			t.Errorf("ReadLines(%.20q): expected %.20q, got %.20q", tt.content, tt.expected, actual)
+			t.Errorf("ReadLines(%.20q, %q): expected %.20q, got %.20q", tt.content, tt.endOfLine, tt.expected, actual)
 		}
 	}
 }

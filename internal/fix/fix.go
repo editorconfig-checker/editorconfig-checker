@@ -14,6 +14,7 @@ import (
 	// x-release-please-start-major
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/encoding"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/utils"
 	// x-release-please-end
 )
 
@@ -107,14 +108,46 @@ func fixContent(original []byte, cfg config.Config, def *editorconfig.Definition
 	if cfg.Disable.InsertFinalNewline {
 		insert = ""
 	}
-	if !trim && desiredEOL == "" && insert == "" {
+	desiredBOM, bomConfigured := configuredBOM(def.Raw["charset"])
+	if cfg.Disable.Charset {
+		bomConfigured = false
+	}
+	if !trim && desiredEOL == "" && insert == "" && !bomConfigured {
 		return original, false
 	}
 
 	fixed := fixLines(splitLines(content), trim, desiredEOL)
 	fixed = fixFinalNewline(fixed, insert, desiredEOL)
-	fixed = append(bom, fixed...)
+	switch {
+	case bomConfigured && desiredBOM && bom == nil:
+		// charset = utf-8-bom on a file without a BOM adds it.
+		fixed = append([]byte{0xef, 0xbb, 0xbf}, fixed...)
+	case bomConfigured && !desiredBOM:
+		// charset = utf-8 removes the BOM; the content was already split off.
+	default:
+		// No charset decision keeps the file's BOM state as-is.
+		fixed = append(bom, fixed...)
+	}
 	return fixed, !bytes.Equal(original, fixed)
+}
+
+// configuredBOM maps a charset EditorConfig value to the BOM state a fixed
+// file should have. Only the UTF-8 variants carry a BOM decision: other
+// charsets are not fixable here (their files never reach the fixer as valid
+// UTF-8), and validation reports unknown values itself. The second return is
+// false when no decision can be made and the current BOM state must be kept.
+func configuredBOM(raw string) (bool, bool) {
+	normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(strings.TrimSpace(raw)))
+	switch normalized {
+	case "", "unset", "latin1", "unknown":
+		return false, false
+	case "utf8":
+		return false, true
+	case "utf8bom", "utf8sig":
+		return true, true
+	default:
+		return false, false
+	}
 }
 
 func configuredEOL(raw string) (string, bool) {
@@ -259,18 +292,23 @@ type linePart struct {
 
 func splitLines(content []byte) []linePart {
 	var result []linePart
-	for len(content) > 0 {
-		idx := bytes.IndexAny(content, "\r\n")
-		if idx < 0 {
-			result = append(result, linePart{text: append([]byte(nil), content...)})
-			break
+	hasLF := utils.FileHasLF(content)
+	start := 0
+	for i := 0; i < len(content); {
+		n := utils.LineBreakLen(content, i, hasLF)
+		if n == 0 {
+			i++
+			continue
 		}
-		termLen := 1
-		if content[idx] == '\r' && idx+1 < len(content) && content[idx+1] == '\n' {
-			termLen = 2
-		}
-		result = append(result, linePart{text: append([]byte(nil), content[:idx]...), terminator: append([]byte(nil), content[idx:idx+termLen]...)})
-		content = content[idx+termLen:]
+		result = append(result, linePart{
+			text:       append([]byte(nil), content[start:i]...),
+			terminator: append([]byte(nil), content[i:i+n]...),
+		})
+		i += n
+		start = i
+	}
+	if start < len(content) {
+		result = append(result, linePart{text: append([]byte(nil), content[start:]...)})
 	}
 	// Match the line-scoped directives understood by validation. Global rules
 	// (line endings and final newlines) are intentionally not line-scoped, but
@@ -333,8 +371,14 @@ func detectFinalEOL(content []byte) string {
 
 func hasDisableFile(content []byte) bool {
 	first := content
-	if idx := bytes.IndexAny(first, "\r\n"); idx >= 0 {
-		first = first[:idx]
+	hasLF := utils.FileHasLF(content)
+	for i := 0; i < len(content); {
+		n := utils.LineBreakLen(content, i, hasLF)
+		if n > 0 {
+			first = content[:i]
+			break
+		}
+		i++
 	}
 	return bytes.Contains(first, []byte("editorconfig-checker-disable-file"))
 }

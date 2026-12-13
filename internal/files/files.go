@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/gabriel-vasile/mimetype"
@@ -50,32 +51,58 @@ func IsExcluded(filePath string, config config.Config) (bool, error) {
 	return re.MatchString(relativeFilePath), nil
 }
 
+// GetMatchingExclude returns the exclude pattern matching the given file path, if excluded.
+func GetMatchingExclude(filePath string, config config.Config) (string, bool, error) {
+	isExcluded, err := IsExcluded(filePath, config)
+	if err != nil || !isExcluded {
+		return "", false, err
+	}
+
+	relativeFilePath, _ := GetRelativePath(filePath)
+
+	for _, pattern := range config.GetExcludePatterns() {
+		re, err := regexp.Compile(pattern)
+		if err != nil {
+			continue
+		}
+		if re.MatchString(relativeFilePath) {
+			return pattern, true, nil
+		}
+	}
+
+	return "", true, nil
+}
+
 // AddToFiles adds a file to a slice if it isn't already in there
-// and meets the requirements and returns the new slice
-func AddToFiles(filePaths []string, filePath string, config config.Config) []string {
+// and meets the requirements and returns the new slice.
+// A file that does not exist is skipped, any other error is returned.
+func AddToFiles(filePaths []string, filePath string, config config.Config) ([]string, error) {
 	config.Logger.Debug("AddToFiles: investigating file %s", filePath)
 
 	isExcluded, err := IsExcluded(filePath, config)
 	if err == nil && isExcluded {
 		config.Logger.Verbose("Not adding %s to be checked, it is excluded", filePath)
-		return filePaths
+		return filePaths, nil
 	}
 
 	contentType, err := GetContentType(filePath)
 	if err != nil {
+		if !isNotExist(err) {
+			return filePaths, err
+		}
 		config.Logger.Error("Could not get the ContentType of file: %s", filePath)
 		config.Logger.Error("%s", err)
-		return filePaths
+		return filePaths, nil
 	}
 	config.Logger.Debug("AddToFiles: detected ContentType %s on file %s", contentType, filePath)
 
 	if !IsAllowedContentType(contentType, config) {
 		config.Logger.Verbose("Not adding %s to be checked, it does not have an allowed ContentType", filePath)
-		return filePaths
+		return filePaths, nil
 	}
 
 	config.Logger.Verbose("Adding %s to be checked", filePath)
-	return append(filePaths, filePath)
+	return append(filePaths, filePath), nil
 }
 
 // hasGlobMeta reports whether the path contains any of the glob metacharacters
@@ -136,7 +163,10 @@ func GetFilesFromDirectory(rootDir string, config config.Config) ([]string, erro
 
 		fullPath := filepath.Join(rootDir, path)
 		if fi.Mode().IsRegular() {
-			filePaths = AddToFiles(filePaths, fullPath, config)
+			filePaths, err = AddToFiles(filePaths, fullPath, config)
+			if err != nil {
+				return err
+			}
 		} else if fi.IsDir() {
 			if isExcluded, err := IsExcluded(fullPath, config); err == nil && isExcluded {
 				config.Logger.Verbose("Not adding %s and subentries to be checked, it is excluded", fullPath)
@@ -159,6 +189,7 @@ func GetFiles(config config.Config) ([]string, error) {
 
 	// Handle explicit passed files
 	if len(config.PassedFiles) != 0 {
+		seenSkipped := make(map[string]bool)
 		for _, passedFile := range config.PassedFiles {
 			resolved, err := resolvePassedFile(passedFile)
 			if err != nil {
@@ -172,7 +203,32 @@ func GetFiles(config config.Config) ([]string, error) {
 					}
 					filePaths = append(filePaths, files...)
 				} else {
-					filePaths = AddToFiles(filePaths, entry, config)
+					pattern, isExcluded, err := GetMatchingExclude(entry, config)
+					if err != nil {
+						return filePaths, err
+					}
+					if isExcluded {
+						relPath, relErr := GetRelativePath(entry)
+						dedupKey := entry
+						if relErr == nil {
+							dedupKey = relPath
+						}
+						if !seenSkipped[dedupKey] {
+							seenSkipped[dedupKey] = true
+							if config.Logger != nil {
+								if pattern != "" {
+									config.Logger.Warning("skipped: %s (excluded by pattern %s)", entry, pattern)
+								} else {
+									config.Logger.Warning("skipped: %s (excluded)", entry)
+								}
+							}
+						}
+					} else {
+						filePaths, err = AddToFiles(filePaths, entry, config)
+						if err != nil {
+							return filePaths, err
+						}
+					}
 				}
 			}
 		}
@@ -203,7 +259,10 @@ func GetFiles(config config.Config) ([]string, error) {
 			// The err would be a broken symlink for example,
 			// so we want to program to continue but the file should not be checked
 			if err == nil && fi.Mode().IsRegular() {
-				filePaths = AddToFiles(filePaths, filePath, config)
+				filePaths, err = AddToFiles(filePaths, filePath, config)
+				if err != nil {
+					return filePaths, err
+				}
 			}
 		}
 	}
@@ -211,8 +270,17 @@ func GetFiles(config config.Config) ([]string, error) {
 	return filePaths, nil
 }
 
-// ReadLines returns the lines from a file as a slice
-func ReadLines(content string) []string {
+// ReadLines returns the lines from a file as a slice.
+//
+// A line ends at an LF or a CRLF. A lone CR ends a line only when endOfLine,
+// the end_of_line value of the .editorconfig, is "cr": that is the only case
+// in which the file is expected to use it as its line ending. Anywhere else a
+// lone CR stays part of the line it is in.
+func ReadLines(content string, endOfLine string) []string {
+	if endOfLine == "cr" {
+		return readLinesWithCR(content)
+	}
+
 	var lines []string
 	stringReader := strings.NewReader(content)
 	fileScanner := bufio.NewScanner(stringReader)
@@ -222,6 +290,27 @@ func ReadLines(content string) []string {
 	fileScanner.Buffer(nil, len(content)+1)
 	for fileScanner.Scan() {
 		lines = append(lines, fileScanner.Text())
+	}
+
+	return lines
+}
+
+// readLinesWithCR splits content into lines at every CR, LF or CRLF. Like
+// ReadLines it returns no empty last line for content ending in a line ending.
+func readLinesWithCR(content string) []string {
+	var lines []string
+	for len(content) > 0 {
+		index := strings.IndexAny(content, "\r\n")
+		if index < 0 {
+			lines = append(lines, content)
+			break
+		}
+
+		lines = append(lines, content[:index])
+		if strings.HasPrefix(content[index:], "\r\n") {
+			index++
+		}
+		content = content[index+1:]
 	}
 
 	return lines
@@ -244,7 +333,7 @@ func GetContentType(path string) (string, error) {
 
 	fileContent, err := os.OpenFile(path, os.O_RDONLY, 0)
 	if err != nil {
-		panic(err)
+		return "", err
 	}
 	defer fileContent.Close()
 
@@ -293,7 +382,11 @@ func GetRelativePath(filePath string) (string, error) {
 
 	cwd = filepath.FromSlash(cwd)
 	rel, err := filepath.Rel(cwd, filePath)
-	return filepath.ToSlash(rel), err
+	if err != nil {
+		return filepath.ToSlash(filepath.Clean(filePath)), nil
+	}
+
+	return filepath.ToSlash(rel), nil
 }
 
 // IsAllowedContentType returns whether the contentType is
