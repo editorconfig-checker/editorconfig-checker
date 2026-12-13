@@ -89,7 +89,7 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 			break
 		}
 	}
-	lines := files.ReadLines(fileContent)
+	lines := files.ReadLines(fileContent, property(def, "end_of_line"))
 
 	// return if first line contains editorconfig-checker-disable-file
 	if len(lines) == 0 || strings.Contains(lines[0], directiveDisableFile) {
