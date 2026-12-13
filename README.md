@@ -428,6 +428,8 @@ The following project rules also apply unless you [ignore the default excludes](
 "(^|/)\\.git/",
 "(^|/)\\.jj/",
 // package manager, generated, & lock files
+// GitHub Actions
+"(^|/)\\.github/workflows/actions\\.lock$",
 // Cargo (Rust)
 "Cargo\\.lock$",
 "(^|/)target/",

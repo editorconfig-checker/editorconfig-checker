@@ -84,6 +84,10 @@ func TestGetExcludesAsRegularExpression(t *testing.T) {
 	check("src/.git/config", true)
 	check("testfiles/example.txt", true)
 	check("testdata/example.txt", true)
+	check(".github/workflows/actions.lock", true)
+	check("project/.github/workflows/actions.lock", true)
+	check(".github/workflows/ci.yml", false)
+	check("actions.lock", false)
 
 	c.IgnoreDefaults = true
 	re = regexp.MustCompile(c.GetExcludesAsRegularExpression())
@@ -221,6 +225,8 @@ func TestDefaultExcludesAnchoring(t *testing.T) {
 		"packages/a/node_modules/foo/index.js",
 		"target/debug/main",
 		"crates/a/target/debug/main",
+		".github/workflows/actions.lock",
+		"packages/a/.github/workflows/actions.lock",
 	}
 	for _, path := range excluded {
 		if !re.MatchString(path) {
@@ -231,6 +237,10 @@ func TestDefaultExcludesAnchoring(t *testing.T) {
 	notExcluded := []string{
 		"my_node_modules/foo/index.js",
 		"not_target/main.go",
+		"actions.lock",
+		".github/workflows/actions.lock.example",
+		"docs/my.github/workflows/actions.lock",
+		"docs/.github/fixtures/actions.lock",
 	}
 	for _, path := range notExcluded {
 		if re.MatchString(path) {
