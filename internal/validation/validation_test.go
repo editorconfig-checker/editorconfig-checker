@@ -264,11 +264,11 @@ func TestValidateFileWithDefinitionCarriageReturnLineEndings(t *testing.T) {
 			endOfLine: "cr",
 		},
 		{
-			// a CR inside a line of an LF file is reported once, for the file
+			// a CR inside a line of an LF file is line content, not a line break
 			name:      "lf, carriage return inside a line",
 			content:   "one\rtwo \n",
 			endOfLine: "lf",
-			lines:     []int{-1, 1},
+			lines:     []int{1},
 		},
 	}
 
