@@ -3,19 +3,13 @@
     "release-type": "go",
     "draft": true,
     "force-tag-creation": true,
-    "extra-files": [
-        {
-            "type": "yaml",
-            "path": ".pre-commit-config.yaml",
-            "jsonpath": "$.repos.[?(@.repo==\"https://github.com/editorconfig-checker/editorconfig-checker\")].rev"
-        }
-    ],
     "packages": {
         ".": {
             "extra-files": [
                 "README.md",
                 "go.mod",
                 "default.nix",
+                ".pre-commit-config.yaml",
                 {
                     "type": "generic",
                     "path": "**/*.go",
