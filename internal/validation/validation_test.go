@@ -355,3 +355,13 @@ func TestValidateFileWithDefinitionMaxLineLengthValues(t *testing.T) {
 		}
 	}
 }
+
+func TestProcessValidationUnreadableFile(t *testing.T) {
+	// a file can be gone or locked by the time it is validated, after it was listed
+	filePath := filepath.Join(t.TempDir(), "removed.txt")
+
+	result := ProcessValidation([]string{filePath}, *config.NewConfig(nil))
+	if len(result) != 1 || len(result[0].Errors) != 1 || result[0].Errors[0].LineNumber != -1 {
+		t.Errorf("Should have one error for the file, got %v", result)
+	}
+}
