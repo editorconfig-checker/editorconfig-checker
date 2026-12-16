@@ -1,12 +1,9 @@
 ifeq ($(OS),Windows_NT)
 	STDERR=con
 	EXEEXT=.exe
+	export PATH:="C:/Program Files/Git/usr/bin:$(PATH)"
 else
 	STDERR=/dev/stderr
-endif
-
-ifeq ($(wildcard "C:/Program Files/Git/usr/bin/*"),)
-export PATH:="C:/Program Files/Git/usr/bin:$(PATH)"
 endif
 
 EXE=bin/editorconfig-checker$(EXEEXT)
