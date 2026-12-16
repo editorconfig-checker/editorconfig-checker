@@ -70,14 +70,15 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 
 	var charset string
 
+	// The file can be gone or locked since it was listed: report that instead of crashing
 	rawFileContent, err := os.ReadFile(filePath)
 	if err != nil {
-		panic(err)
+		return []error.ValidationError{{LineNumber: -1, Message: err}}
 	}
 	fileContent := string(rawFileContent)
 	mime, err := files.GetContentTypeBytes(bytes.NewReader(rawFileContent))
 	if err != nil {
-		panic(err)
+		return []error.ValidationError{{LineNumber: -1, Message: err}}
 	}
 	for _, regex := range textRegexes {
 		match, _ := regexp.MatchString(regex, mime)
