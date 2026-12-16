@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	// x-release-please-start-major
@@ -36,6 +37,28 @@ func Indentation(line string, indentStyle string, indentSize int, config config.
 	}
 }
 
+// indentSizeRegexps holds the compiled indent size pattern of Space for each indent size.
+// Space runs for every line, and compiling the pattern again for each line cost
+// more than matching it.
+var indentSizeRegexps sync.Map // int -> *regexp.Regexp
+
+// indentSizeRegexp returns the compiled indent size pattern for indentSize, or nil
+// if it does not compile (an indent size above the regexp repeat limit of 1000).
+func indentSizeRegexp(indentSize int) *regexp.Regexp {
+	if re, ok := indentSizeRegexps.Load(indentSize); ok {
+		return re.(*regexp.Regexp)
+	}
+
+	// match recurring spaces indentSize times - this can be recurring or never
+	// match either a space followed by a * and maybe a space (block-comments)
+	// or match everything despite a space or tab-character
+	// re is nil when the pattern does not compile; Space then reports the line as before.
+	re, _ := regexp.Compile(fmt.Sprintf("^( {%d})*( \\* ?|[^ \t]|$)", indentSize))
+	indentSizeRegexps.Store(indentSize, re)
+
+	return re
+}
+
 // Space validates if a line is indented correctly respecting the indentSize
 func Space(line string, indentSize int, config config.Config) error {
 	if len(line) > 0 {
@@ -47,13 +70,9 @@ func Space(line string, indentSize int, config config.Config) error {
 		}
 
 		if !config.Disable.IndentSize && indentSize > 0 {
-			// match recurring spaces indentSize times - this can be recurring or never
-			// match either a space followed by a * and maybe a space (block-comments)
-			// or match everything despite a space or tab-character
-			regexpPattern := fmt.Sprintf("^( {%d})*( \\* ?|[^ \t]|$)", indentSize)
-			matched, _ := regexp.MatchString(regexpPattern, line)
+			re := indentSizeRegexp(indentSize)
 
-			if !matched {
+			if re == nil || !re.MatchString(line) {
 				return fmt.Errorf("wrong number of left-padding spaces(want multiple of %d)", indentSize)
 			}
 		}
