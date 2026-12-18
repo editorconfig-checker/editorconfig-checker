@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.1.0](https://github.com/editorconfig-checker/editorconfig-checker/compare/v4.0.2...v4.1.0) (2026-12-18)
+
+
+### Features
+
+* exclude more binary file extensions by default ([#665](https://github.com/editorconfig-checker/editorconfig-checker/issues/665)) ([d223877](https://github.com/editorconfig-checker/editorconfig-checker/commit/d22387782dbabee105f25634a3791a9abe9aff14))
+* warn when explicitly passed file is skipped ([#639](https://github.com/editorconfig-checker/editorconfig-checker/issues/639)) ([d2e1355](https://github.com/editorconfig-checker/editorconfig-checker/commit/d2e1355b4dc90835e5570df187158401f47ef75a))
+
+
+### Bug Fixes
+
+* accept max_line_length = off and unset, report an invalid value once ([#663](https://github.com/editorconfig-checker/editorconfig-checker/issues/663)) ([e292405](https://github.com/editorconfig-checker/editorconfig-checker/commit/e2924054b3346f891cf6d9929aeafc3d88cc34e7))
+* accept uppercase values for editorconfig properties ([#646](https://github.com/editorconfig-checker/editorconfig-checker/issues/646)) ([66b485a](https://github.com/editorconfig-checker/editorconfig-checker/commit/66b485ab46952b532bf57a48a1644f9f5a650acb))
+* check each line of a file with end_of_line = cr ([#664](https://github.com/editorconfig-checker/editorconfig-checker/issues/664)) ([4596ccf](https://github.com/editorconfig-checker/editorconfig-checker/commit/4596ccf48c751affdb145e3f5dea0546c0743005))
+* **encoding:** allow backspace control character in text files ([#634](https://github.com/editorconfig-checker/editorconfig-checker/issues/634)) ([a453f70](https://github.com/editorconfig-checker/editorconfig-checker/commit/a453f70e611cf95b97a23242416a02a0ff8cda74)), refs [#591](https://github.com/editorconfig-checker/editorconfig-checker/issues/591)
+* escape file paths and messages in github-actions output ([#654](https://github.com/editorconfig-checker/editorconfig-checker/issues/654)) ([e1f0a3a](https://github.com/editorconfig-checker/editorconfig-checker/commit/e1f0a3acd21c3a2f7d3b001a09a1766c2ceaf4e1))
+* exclude generated GitHub Actions workflow lockfile ([#667](https://github.com/editorconfig-checker/editorconfig-checker/issues/667)) ([b2ab6d5](https://github.com/editorconfig-checker/editorconfig-checker/commit/b2ab6d51f79b2b0bfddfcd97518c306dba4968a6))
+* honor charset when applying --fix ([#647](https://github.com/editorconfig-checker/editorconfig-checker/issues/647)) ([24aa7d9](https://github.com/editorconfig-checker/editorconfig-checker/commit/24aa7d9cdf16d770746c3120f92c13254ee6fc2b))
+* ignore a carriage return inside an LF line ([#658](https://github.com/editorconfig-checker/editorconfig-checker/issues/658)) ([03fff05](https://github.com/editorconfig-checker/editorconfig-checker/commit/03fff05778c7091fbdf782284c59166070b8d3b6))
+* keep checking a file past a line longer than 64 KiB ([#643](https://github.com/editorconfig-checker/editorconfig-checker/issues/643)) ([2d5e114](https://github.com/editorconfig-checker/editorconfig-checker/commit/2d5e114c83580c7683f25fb9820ef9ae6df2d5ed))
+* report a file that cannot be read instead of panicking ([#644](https://github.com/editorconfig-checker/editorconfig-checker/issues/644)) ([f89bd1e](https://github.com/editorconfig-checker/editorconfig-checker/commit/f89bd1ed09376abd04b569ac8b3c6637822f5f2e))
+* report a file that cannot be read when validating it instead of panicking ([#672](https://github.com/editorconfig-checker/editorconfig-checker/issues/672)) ([c8eb78f](https://github.com/editorconfig-checker/editorconfig-checker/commit/c8eb78f78a6812c0a0e3b5a64eb63550b5881dee))
+* report an unparsable max_line_length instead of skipping the check ([#659](https://github.com/editorconfig-checker/editorconfig-checker/issues/659)) ([e2cb1f3](https://github.com/editorconfig-checker/editorconfig-checker/commit/e2cb1f3a45a449627c2c5a613319bbaf6bba4ac1))
+* use git ls-files -z so files with non-ASCII names are checked ([#650](https://github.com/editorconfig-checker/editorconfig-checker/issues/650)) ([0d3fd11](https://github.com/editorconfig-checker/editorconfig-checker/commit/0d3fd118e38ea5e609b69647f8124add1d9f6642))
+* use of 'amount of' in user-facing messages ([#662](https://github.com/editorconfig-checker/editorconfig-checker/issues/662)) ([719b7fa](https://github.com/editorconfig-checker/editorconfig-checker/commit/719b7faae4461a1314f524fce9aeeaa2f933aad7))
+
+
+### Performance Improvements
+
+* compile the indent_size pattern once per indent size ([#671](https://github.com/editorconfig-checker/editorconfig-checker/issues/671)) ([8eeb512](https://github.com/editorconfig-checker/editorconfig-checker/commit/8eeb5123a98ccf7fe20b375dc92a29bb59e00efc))
+
 ## [4.0.2](https://github.com/editorconfig-checker/editorconfig-checker/compare/v4.0.1...v4.0.2) (2026-09-16)
 
 
