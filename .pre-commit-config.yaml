@@ -14,7 +14,7 @@ repos:
       - id: validate_manifest
   - repo: https://github.com/editorconfig-checker/editorconfig-checker
     # this git tag name is kept in sync by release-please
-    rev: v4.0.2 # x-release-please-version
+    rev: v4.1.0 # x-release-please-version
     hooks:
       - id: editorconfig-checker
         stages:
