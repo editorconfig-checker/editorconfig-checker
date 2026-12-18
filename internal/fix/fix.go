@@ -24,7 +24,7 @@ import (
 // not modified: rewriting those files without an encoding-aware encoder could
 // corrupt their contents.
 func File(filePath string, cfg config.Config, def *editorconfig.Definition) (bool, error) {
-	info, content, ok, err := readFixableFile(filePath, cfg)
+	info, content, ok, err := readFixableFile(filePath, cfg, def)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -38,7 +38,7 @@ func File(filePath string, cfg config.Config, def *editorconfig.Definition) (boo
 	return true, nil
 }
 
-func readFixableFile(filePath string, cfg config.Config) (os.FileInfo, []byte, bool, error) {
+func readFixableFile(filePath string, cfg config.Config, def *editorconfig.Definition) (os.FileInfo, []byte, bool, error) {
 	info, err := os.Lstat(filePath)
 	if err != nil {
 		return nil, nil, false, err
@@ -64,7 +64,7 @@ func readFixableFile(filePath string, cfg config.Config) (os.FileInfo, []byte, b
 		verbose(&cfg, "Skipping %s: binary-like content", filePath)
 		return info, nil, false, nil
 	}
-	if hasDisableFile(content) {
+	if hasDisableFile(content, loneCRIsContent(content, def)) {
 		return info, nil, false, nil
 	}
 	if !utf8.Valid(content) {
@@ -116,7 +116,7 @@ func fixContent(original []byte, cfg config.Config, def *editorconfig.Definition
 		return original, false
 	}
 
-	fixed := fixLines(splitLines(content), trim, desiredEOL)
+	fixed := fixLines(splitLines(content, loneCRIsContent(content, def)), trim, desiredEOL)
 	fixed = fixFinalNewline(fixed, insert, desiredEOL)
 	switch {
 	case bomConfigured && desiredBOM && bom == nil:
@@ -180,13 +180,21 @@ func fixLines(parts []linePart, trim bool, desiredEOL string) []byte {
 	var out bytes.Buffer
 	for _, part := range parts {
 		line := part.text
-		if trim && !part.disabled {
-			line = bytes.TrimRight(line, " \t")
-		}
 		terminator := part.terminator
 		if desiredEOL != "" && len(terminator) != 0 {
 			terminator = []byte(desiredEOL)
 		}
+		cutset := ""
+		if trim && !part.disabled {
+			cutset = " \t"
+		}
+		// A CR left at the end of the line would not stay content: together
+		// with the LF written after it, it reads as a CRLF, and as the last
+		// byte of the file it is a line break of its own.
+		if len(terminator) == 0 || terminator[0] == '\n' {
+			cutset += "\r"
+		}
+		line = bytes.TrimRight(line, cutset)
 		out.Write(line)
 		out.Write(terminator)
 	}
@@ -290,12 +298,19 @@ type linePart struct {
 	disabled         bool
 }
 
-func splitLines(content []byte) []linePart {
+// loneCRIsContent reports whether a CR that is not part of a CRLF belongs to the
+// line it is in, see utils.LineBreakLen. With end_of_line = cr it always ends the
+// line, also in a file that still has an LF somewhere: the check reads the file
+// the same way, see files.ReadLines.
+func loneCRIsContent(content []byte, def *editorconfig.Definition) bool {
+	return strings.ToLower(def.Raw["end_of_line"]) != "cr" && utils.FileHasLF(content)
+}
+
+func splitLines(content []byte, crIsContent bool) []linePart {
 	var result []linePart
-	hasLF := utils.FileHasLF(content)
 	start := 0
 	for i := 0; i < len(content); {
-		n := utils.LineBreakLen(content, i, hasLF)
+		n := utils.LineBreakLen(content, i, crIsContent)
 		if n == 0 {
 			i++
 			continue
@@ -354,11 +369,14 @@ func splitLines(content []byte) []linePart {
 // the last terminator anywhere in content rather than only at the suffix,
 // because the caller needs an answer precisely when content does *not* end
 // with a terminator; a suffix-only check returns "" in exactly that case and
-// leaves the caller guessing.
+// leaves the caller guessing. A CR that is line content is not a terminator.
 func detectFinalEOL(content []byte) string {
 	idx := bytes.LastIndexAny(content, "\r\n")
 	if idx < 0 {
 		return ""
+	}
+	if utils.LineBreakLen(content, idx, utils.FileHasLF(content)) == 0 {
+		idx = bytes.LastIndexByte(content, '\n')
 	}
 	if content[idx] == '\r' {
 		return "\r"
@@ -369,11 +387,10 @@ func detectFinalEOL(content []byte) string {
 	return "\n"
 }
 
-func hasDisableFile(content []byte) bool {
+func hasDisableFile(content []byte, crIsContent bool) bool {
 	first := content
-	hasLF := utils.FileHasLF(content)
 	for i := 0; i < len(content); {
-		n := utils.LineBreakLen(content, i, hasLF)
+		n := utils.LineBreakLen(content, i, crIsContent)
 		if n > 0 {
 			first = content[:i]
 			break

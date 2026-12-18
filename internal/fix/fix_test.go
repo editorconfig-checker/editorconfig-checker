@@ -5,10 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	// x-release-please-start-major
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/files"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/validation/validators"
 	// x-release-please-end
 	editorconfig "github.com/editorconfig/editorconfig-core-go/v2"
 )
@@ -104,6 +107,92 @@ func TestFixPreservesCarriageReturnInsideLine(t *testing.T) {
 	}
 	if string(got) != string(input) {
 		t.Fatalf("got %q, want %q", got, input)
+	}
+}
+
+// TestFixFileCarriageReturns covers files in which a CR is next to other line
+// endings, so that it matters whether it is content or a line ending.
+func TestFixFileCarriageReturns(t *testing.T) {
+	tests := []struct {
+		name, input, want string
+		rules             map[string]string
+	}{
+		{"cr-with-one-lf-trims-every-line", "a \rb\n", "a\rb\r", map[string]string{"end_of_line": "cr", "trim_trailing_whitespace": "true"}},
+		{"cr-disable-file-on-second-line", "a \reditorconfig-checker-disable-file\n", "a\reditorconfig-checker-disable-file\r", map[string]string{"end_of_line": "cr", "trim_trailing_whitespace": "true"}},
+		{"lf-doubled-cr", "a\r\r\nb\r\r\n", "a\nb\n", map[string]string{"end_of_line": "lf"}},
+		{"lf-cr-before-trailing-whitespace", "a\r \nb\n", "a\nb\n", map[string]string{"end_of_line": "lf", "trim_trailing_whitespace": "true"}},
+		{"crlf-cr-before-trailing-whitespace-at-end", "a\r\nb\r ", "a\r\nb", map[string]string{"end_of_line": "crlf", "trim_trailing_whitespace": "true"}},
+		{"unset-cr-before-trailing-whitespace", "a\r \nb\n", "a\nb\n", map[string]string{"trim_trailing_whitespace": "true"}},
+		{"unset-final-newline-after-cr-in-line", "a\nb\rc", "a\nb\rc\n", map[string]string{"insert_final_newline": "true"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "file.txt")
+			if err := os.WriteFile(path, []byte(tt.input), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := File(path, *config.NewConfig(nil), definition(tt.rules)); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestFixContentPassesCheck fixes every content of up to five characters made of
+// a letter, a space, a CR and an LF. The result has to pass the checks the fix is
+// for, and fixing it again must not change it.
+func TestFixContentPassesCheck(t *testing.T) {
+	contents := []string{""}
+	for start := 0; len(contents[start]) < 5; start++ {
+		for _, char := range []string{"a", " ", "\r", "\n"} {
+			contents = append(contents, contents[start]+char)
+		}
+	}
+
+	for _, endOfLine := range []string{"", "lf", "cr", "crlf"} {
+		for _, finalNewline := range []string{"", "true", "false"} {
+			for _, trim := range []string{"", "true"} {
+				def := definition(map[string]string{
+					"end_of_line":              endOfLine,
+					"insert_final_newline":     finalNewline,
+					"trim_trailing_whitespace": trim,
+				})
+				// the empty content is left out, empty files are not fixed
+				for _, content := range contents[1:] {
+					// Removing the final newline can leave CRs that were content as the
+					// only line endings of the file, or right at its end. They can't be
+					// told apart from line endings then.
+					if finalNewline == "false" && endOfLine != "cr" && strings.Contains(content, "\r") {
+						continue
+					}
+
+					fixed, _ := fixContent([]byte(content), config.Config{}, def)
+					got := string(fixed)
+
+					if again, changed := fixContent(fixed, config.Config{}, def); changed {
+						t.Errorf("%v: %q is fixed to %q, and then to %q", def.Raw, content, got, again)
+					}
+					if err := validators.LineEnding(got, endOfLine); err != nil {
+						t.Errorf("%v: %q is fixed to %q: %s", def.Raw, content, got, err)
+					}
+					if err := validators.FinalNewline(got, finalNewline, endOfLine); err != nil {
+						t.Errorf("%v: %q is fixed to %q: %s", def.Raw, content, got, err)
+					}
+					for _, line := range files.ReadLines(got, endOfLine) {
+						if err := validators.TrailingWhitespace(line, trim == "true"); err != nil {
+							t.Errorf("%v: %q is fixed to %q: %s", def.Raw, content, got, err)
+						}
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -360,6 +449,9 @@ func TestFixHelpers(t *testing.T) {
 		{"a\r\nb", "a\r\nb\r\n", "true"},
 		{"a\rb", "a\rb\r", "true"},
 		{"a\nb", "a\nb\n", "true"},
+		// A CR inside an LF or CRLF file is content, not its line ending.
+		{"a\nb\rc", "a\nb\rc\n", "true"},
+		{"a\r\nb\rc", "a\r\nb\rc\r\n", "true"},
 	} {
 		got := fixFinalNewline([]byte(test.input), test.policy, "")
 		if string(got) != test.want {
@@ -378,6 +470,8 @@ func TestFixHelpers(t *testing.T) {
 		{"a\r\nb", "\r\n"},
 		{"a\rb", "\r"},
 		{"a\nb", "\n"},
+		{"a\nb\rc", "\n"},
+		{"a\r\nb\rc", "\r\n"},
 	} {
 		if got := detectFinalEOL([]byte(test.input)); got != test.want {
 			t.Errorf("detectFinalEOL(%q) = %q, want %q", test.input, got, test.want)
