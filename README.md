@@ -430,6 +430,8 @@ The following project rules also apply unless you [ignore the default excludes](
 // package manager, generated, & lock files
 // GitHub Actions
 "(^|/)\\.github/workflows/actions\\.lock$",
+// Bun
+"bun\\.lock$",
 // Cargo (Rust)
 "Cargo\\.lock$",
 "(^|/)target/",
@@ -447,6 +449,8 @@ The following project rules also apply unless you [ignore the default excludes](
 "\\.mvn/wrapper/maven-wrapper\\.properties$",
 "\\.mvn/wrapper/MavenWrapperDownloader\\.java$",
 "mvnw(\\.cmd)?$",
+// Nix
+"flake\\.lock$",
 // NodeJS
 "(^|/)node_modules/",
 // npm (NodeJS)
@@ -472,6 +476,7 @@ The following project rules also apply unless you [ignore the default excludes](
 // Ansible
 "(^|/)\\.ansible/",
 // additional binary and image extensions
+"\\.age$",
 "\\.avif$",
 "\\.svg$",
 "\\.gpg$",
