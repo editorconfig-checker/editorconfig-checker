@@ -43,6 +43,8 @@ var defaultExcludes = []string{
 	// package manager, generated, & lock files
 	// GitHub Actions
 	"(^|/)\\.github/workflows/actions\\.lock$",
+	// Bun
+	"bun\\.lock$",
 	// Cargo (Rust)
 	"Cargo\\.lock$",
 	"(^|/)target/",
@@ -60,6 +62,8 @@ var defaultExcludes = []string{
 	"\\.mvn/wrapper/maven-wrapper\\.properties$",
 	"\\.mvn/wrapper/MavenWrapperDownloader\\.java$",
 	"mvnw(\\.cmd)?$",
+	// Nix
+	"flake\\.lock$",
 	// NodeJS
 	"(^|/)node_modules/",
 	// npm (NodeJS)
@@ -86,6 +90,7 @@ var defaultExcludes = []string{
 	"(^|/)\\.ansible/",
 	binaryExtensionPattern(),
 	// additional binary and image extensions
+	"\\.age$",
 	"\\.avif$",
 	"\\.svg$",
 	"\\.gpg$",
