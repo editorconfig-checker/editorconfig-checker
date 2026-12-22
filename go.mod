@@ -8,7 +8,7 @@ toolchain go1.27.5
 
 require (
 	github.com/editorconfig/editorconfig-core-go/v2 v2.7.0
-	github.com/gabriel-vasile/mimetype v1.4.16
+	github.com/gabriel-vasile/mimetype v1.4.17
 	github.com/gkampitakis/ciinfo v0.3.5
 	github.com/gkampitakis/go-snaps v0.5.26
 	github.com/wlynxg/chardet v1.0.5
