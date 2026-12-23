@@ -253,6 +253,8 @@ func PrintErrorsAsCodeclimate(errors []ValidationErrors, config config.Config) {
 		} else {
 			config.Logger.Output("%s", string(codeclimateIssuesJSON))
 		}
+	} else {
+		config.Logger.Output("[]")
 	}
 }
 

@@ -410,6 +410,23 @@ func TestPrintErrorsAsGHAEscapesWorkflowCommand(t *testing.T) {
 	}
 }
 
+func TestPrintErrorsAsCodeclimateWithoutErrors(t *testing.T) {
+	input := []ValidationErrors{{FilePath: "some/file"}}
+
+	buffer := bytes.Buffer{}
+	config := *config.NewConfig(nil)
+	config.Format = outputformat.Codeclimate
+	config.Logger.SetWriter(&buffer)
+
+	PrintErrors(input, config)
+
+	// GitLab requires the report to be a single JSON array, also when it is empty
+	expected := "[]\n"
+	if buffer.String() != expected {
+		t.Errorf("unexpected codeclimate output\nwant: %q\ngot:  %q", expected, buffer.String())
+	}
+}
+
 func TestPrintErrorCount(t *testing.T) {
 	tests := []struct {
 		name       string
