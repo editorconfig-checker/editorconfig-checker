@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -196,6 +197,9 @@ func (c *Config) Parse() error {
 	if err != nil {
 		return err
 	}
+
+	// encoding/json rejects a byte order mark, which editors add to files under `charset = utf-8-bom`
+	configString = bytes.TrimPrefix(configString, []byte("\xef\xbb\xbf"))
 
 	tmpConfg := Config{}
 	err = json.Unmarshal(configString, &tmpConfg)

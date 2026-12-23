@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -196,6 +197,21 @@ func TestParse(t *testing.T) {
 		c.Disable.Charset != false {
 		t.Error(c.AllowedContentTypes)
 		t.Errorf("Expected config to have values from test file, got %v", c)
+	}
+}
+
+func TestParseWithByteOrderMark(t *testing.T) {
+	configFile := filepath.Join(t.TempDir(), ".editorconfig-checker.json")
+	if err := os.WriteFile(configFile, []byte("\xef\xbb\xbf{\"SpacesAfterTabs\": true}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	c := NewConfig([]string{configFile})
+	if err := c.Parse(); err != nil {
+		t.Fatal(err)
+	}
+	if !c.SpacesAfterTabs {
+		t.Errorf("Expected SpacesAfterTabs from the config file, got %v", c)
 	}
 }
 
