@@ -17,11 +17,10 @@ import (
 )
 
 var (
-	spaceRegexp              = regexp.MustCompile(`^( )*([^ \t]|$)`)
-	tabRegexp                = regexp.MustCompile("^(\t)*( \\* ?|[^ \t]|$)")
-	spacesAfterTabsRegexp    = regexp.MustCompile("(^(\t)*\\S)|(^(\t)+( )*\\S)|(^ \\S)")
-	trailingWhitespaceRegexp = regexp.MustCompile("^.*[ \t]+$")
-	finalNewlineRegexp       = regexp.MustCompile("(\n|\r|\r\n)$")
+	spaceRegexp           = regexp.MustCompile(`^( )*([^ \t]|$)`)
+	tabRegexp             = regexp.MustCompile("^(\t)*( \\* ?|[^ \t]|$)")
+	spacesAfterTabsRegexp = regexp.MustCompile("(^(\t)*\\S)|(^(\t)+( )*\\S)|(^ \\S)")
+	finalNewlineRegexp    = regexp.MustCompile("(\n|\r|\r\n)$")
 )
 
 // Indentation validates a files indentation
@@ -110,7 +109,7 @@ func Tab(line string, config config.Config) error {
 // TrailingWhitespace validates if a line has trailing whitespace
 func TrailingWhitespace(line string, trimTrailingWhitespace bool) error {
 	if trimTrailingWhitespace {
-		matched := trailingWhitespaceRegexp.MatchString(line)
+		matched := strings.HasSuffix(line, " ") || strings.HasSuffix(line, "\t")
 
 		if matched {
 			return errors.New("trailing whitespace")
