@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.2.0](https://github.com/editorconfig-checker/editorconfig-checker/compare/v4.1.0...v4.2.0) (2026-12-23)
+
+
+### Features
+
+* **config:** exclude .age, flake.lock, and bun.lock by default ([#675](https://github.com/editorconfig-checker/editorconfig-checker/issues/675)) ([1140ca5](https://github.com/editorconfig-checker/editorconfig-checker/commit/1140ca5421b52c48944d209a3cd7d3a86c1cb5c9))
+
+
+### Performance Improvements
+
+* check trailing whitespace without a regexp ([#679](https://github.com/editorconfig-checker/editorconfig-checker/issues/679)) ([1ed9e11](https://github.com/editorconfig-checker/editorconfig-checker/commit/1ed9e11fa2a1bf95ab927ccb01b77033e7a27faa))
+
 ## [4.1.0](https://github.com/editorconfig-checker/editorconfig-checker/compare/v4.0.2...v4.1.0) (2026-12-18)
 
 
