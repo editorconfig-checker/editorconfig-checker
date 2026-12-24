@@ -8,6 +8,7 @@ import (
 
 	// x-release-please-start-major
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/files"
 	// x-release-please-end
 
 	"github.com/editorconfig/editorconfig-core-go/v2"
@@ -352,6 +353,35 @@ func TestValidateFileWithDefinitionMaxLineLengthValues(t *testing.T) {
 		}
 		if !slices.Equal(lines, test.lines) {
 			t.Errorf("max_line_length = %s (disabled: %v): want errors on lines %v, got %v", test.value, test.disable, test.lines, result)
+		}
+	}
+}
+
+func TestValidateIndentationSizeTab(t *testing.T) {
+	configuration := config.NewConfig(nil)
+
+	tests := []struct {
+		indentSize string
+		tabWidth   string
+		wantError  bool
+	}{
+		{"tab", "4", true},
+		{"TAB", "4", true},
+		{"tab", "2", false},
+		{"tab", "", false},
+		{"2", "4", false},
+		{"4", "2", true},
+	}
+
+	for _, test := range tests {
+		def := &editorconfig.Definition{Raw: map[string]string{
+			"indent_style": "space",
+			"indent_size":  test.indentSize,
+			"tab_width":    test.tabWidth,
+		}}
+		result := ValidateIndentation(files.FileInformation{Line: "  x", Editorconfig: def}, *configuration)
+		if (result.Message != nil) != test.wantError {
+			t.Errorf("indent_size = %s, tab_width = %s: want error %v, got %v", test.indentSize, test.tabWidth, test.wantError, result.Message)
 		}
 	}
 }
