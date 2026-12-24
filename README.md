@@ -52,7 +52,7 @@ Currently, implemented editorconfig features are:
 Unsupported features are:
 
 - `spelling_language`
-- `tab_width`
+- `tab_width` (only used as the indent size if `indent_size` is `tab`)
 
 ## Quickstart
 
