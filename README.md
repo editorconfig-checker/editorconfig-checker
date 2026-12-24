@@ -46,13 +46,13 @@ Currently, implemented editorconfig features are:
 - `trim_trailing_whitespace`
 - `indent_style`
 - `indent_size`
+- `tab_width` (used as the indent size when `indent_size` is `tab`)
 - `max_line_length`
 - `charset` (see [Charset Setting](#charset-setting) below)
 
 Unsupported features are:
 
 - `spelling_language`
-- `tab_width` (only used as the indent size if `indent_size` is `tab`)
 
 ## Quickstart
 
