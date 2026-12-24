@@ -365,3 +365,24 @@ func TestProcessValidationUnreadableFile(t *testing.T) {
 		t.Errorf("Should have one error for the file, got %v", result)
 	}
 }
+
+func TestValidateFileWithBrokenEditorconfig(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".editorconfig"), []byte("[*\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	filePath := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(filePath, []byte("value\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	errors := ValidateFile(filePath, *config.NewConfig(nil))
+	if len(errors) != 1 || errors[0].LineNumber != -1 {
+		t.Errorf("ValidateFile should return one error for the file, got %v", errors)
+	}
+
+	result := ProcessValidation([]string{filePath}, *config.NewConfig(nil))
+	if len(result) != 1 || result[0].FilePath != filePath || len(result[0].Errors) != 1 || result[0].Errors[0].LineNumber != -1 {
+		t.Errorf("ProcessValidation should return one error for the file, got %v", result)
+	}
+}

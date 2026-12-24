@@ -159,6 +159,28 @@ func TestMainFixReportsEditorconfigWarning(t *testing.T) {
 	}
 }
 
+func TestMainReportsEditorconfigError(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".editorconfig"), []byte("[*\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "file.txt")
+	if err := os.WriteFile(path, []byte("value\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	for _, format := range []string{"default", "codeclimate", "gcc", "github-actions"} {
+		output, code := runWithArguments(t, "--format", format, path)
+		if code != exitCodeErrorOccurred {
+			t.Errorf("check with format %s exited with %d, output: %s", format, code, output)
+		}
+		if !strings.Contains(output, "file.txt") || !strings.Contains(output, "cannot load the .editorconfig") {
+			t.Errorf("check with format %s did not report the file: %s", format, output)
+		}
+	}
+}
+
 func TestMainInitializingANewConfig(t *testing.T) {
 	dir := t.TempDir()
 

@@ -46,8 +46,8 @@ func ValidateFile(filePath string, config config.Config) []error.ValidationError
 	// EditorconfigConfig isn't thread safe, so we need to lock it
 	def, warnings, err := config.EditorconfigConfig.LoadGraceful(filePath)
 	if err != nil {
-		config.Logger.Error("cannot load %s as .editorconfig: %s", filePath, err)
-		return nil
+		// The file cannot be checked, so this has to count as an error
+		return []error.ValidationError{{LineNumber: -1, Message: fmt.Errorf("cannot load the .editorconfig of this file: %w", err)}}
 	}
 	if warnings != nil {
 		config.Logger.Warning("%v", warnings.Error())
@@ -350,7 +350,12 @@ func ProcessValidation(files []string, config config.Config) []error.ValidationE
 			def, warnings, err := config.EditorconfigConfig.LoadGraceful(filePath)
 			lock.Unlock()
 			if err != nil {
-				config.Logger.Error("cannot load %s as .editorconfig: %s", filePath, err)
+				// The file cannot be checked, so this has to count as an error
+				errors := []error.ValidationError{{LineNumber: -1, Message: fmt.Errorf("cannot load the .editorconfig of this file: %w", err)}}
+
+				lock.Lock()
+				validationErrors[i] = &error.ValidationErrors{FilePath: filePath, Errors: errors}
+				lock.Unlock()
 				return
 			}
 			if warnings != nil {
