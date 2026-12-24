@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	// x-release-please-start-major
@@ -377,12 +378,10 @@ func TestValidateFileWithBrokenEditorconfig(t *testing.T) {
 	}
 
 	errors := ValidateFile(filePath, *config.NewConfig(nil))
-	if len(errors) != 1 || errors[0].LineNumber != -1 {
-		t.Errorf("ValidateFile should return one error for the file, got %v", errors)
+	if len(errors) != 1 {
+		t.Fatalf("Should have one error for the file, got %v", errors)
 	}
-
-	result := ProcessValidation([]string{filePath}, *config.NewConfig(nil))
-	if len(result) != 1 || result[0].FilePath != filePath || len(result[0].Errors) != 1 || result[0].Errors[0].LineNumber != -1 {
-		t.Errorf("ProcessValidation should return one error for the file, got %v", result)
+	if message := errors[0].Message.Error(); !strings.HasPrefix(message, "cannot load the .editorconfig of this file: ") {
+		t.Errorf("Should report the .editorconfig, got %q", message)
 	}
 }

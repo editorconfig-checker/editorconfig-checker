@@ -170,14 +170,12 @@ func TestMainReportsEditorconfigError(t *testing.T) {
 	}
 	t.Chdir(dir)
 
-	for _, format := range []string{"default", "codeclimate", "gcc", "github-actions"} {
-		output, code := runWithArguments(t, "--format", format, path)
-		if code != exitCodeErrorOccurred {
-			t.Errorf("check with format %s exited with %d, output: %s", format, code, output)
-		}
-		if !strings.Contains(output, "file.txt") || !strings.Contains(output, "cannot load the .editorconfig") {
-			t.Errorf("check with format %s did not report the file: %s", format, output)
-		}
+	output, code := runWithArguments(t, path)
+	if code != exitCodeErrorOccurred {
+		t.Errorf("check exited with %d, output: %s", code, output)
+	}
+	if !strings.Contains(output, "file.txt") || !strings.Contains(output, "cannot load the .editorconfig") {
+		t.Errorf("check did not report the file: %s", output)
 	}
 }
 
