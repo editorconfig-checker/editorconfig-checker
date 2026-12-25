@@ -2,7 +2,6 @@
 package outputformat
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -33,15 +32,17 @@ func GetArgumentChoiceText() string {
 }
 
 func (format OutputFormat) MarshalText() ([]byte, error) {
-	if !format.IsValid() {
+	if format != "" && !format.IsValid() {
 		return nil, fmt.Errorf("%q is not a valid output format", format)
 	}
 	return []byte(format), nil
 }
 
+// UnmarshalText parses an output format. An empty value, as written by --init,
+// leaves the format unset so that it can still be auto-detected.
 func (format *OutputFormat) UnmarshalText(data []byte) error {
-	*format = OutputFormat(cmp.Or(string(data), "default"))
-	if !format.IsValid() {
+	*format = OutputFormat(data)
+	if *format != "" && !format.IsValid() {
 		return fmt.Errorf("%q is not a valid output format", data)
 	}
 	return nil

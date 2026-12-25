@@ -61,9 +61,12 @@ func TestUnmarshallingEmptyFormat(t *testing.T) {
 	var working OutputFormat
 	err := working.UnmarshalText([]byte(""))
 	if err != nil {
-		t.Errorf("unmarshalling an empty string as the default output format failed: %v", err)
+		t.Errorf("unmarshalling an empty string failed: %v", err)
 	}
-	if working != Default {
-		t.Error("unmarshalling an empty string did not return the default output format")
+	if working != "" {
+		t.Errorf("unmarshalling an empty string set the output format to %q, but it has to stay unset", working)
+	}
+	if _, err := working.MarshalText(); err != nil {
+		t.Errorf("marshaling an unset output format failed: %v", err)
 	}
 }
