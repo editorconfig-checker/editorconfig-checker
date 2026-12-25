@@ -532,6 +532,30 @@ func TestGetMatchingExclude(t *testing.T) {
 	}
 }
 
+func TestIsExcludedMatchesCleanedPath(t *testing.T) {
+	cfg := config.NewConfig(nil)
+	cfg.IgnoreDefaults = true
+	cfg.Exclude = []string{`^vendor/`, `^\./sub/`}
+
+	testCases := map[string]bool{
+		"vendor/v.txt":   true,
+		"./vendor/v.txt": true,
+		"./sub/b.txt":    true,
+		"sub/b.txt":      false,
+		"./src/main.go":  false,
+	}
+
+	for path, expected := range testCases {
+		isExcluded, err := IsExcluded(path, *cfg)
+		if err != nil {
+			t.Errorf("IsExcluded(%q): unexpected error: %v", path, err)
+		}
+		if isExcluded != expected {
+			t.Errorf("IsExcluded(%q): expected %v, got %v", path, expected, isExcluded)
+		}
+	}
+}
+
 func TestGetFilesExplicitExcludedFile(t *testing.T) {
 	dir := t.TempDir()
 	patchFile := filepath.Join(dir, "changes.patch")
