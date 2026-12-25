@@ -34,6 +34,8 @@ const (
 func newCodeclimateIssue(err ValidationError, path string) CodeclimateIssue {
 	toHash := fmt.Sprintf("%s:%d:%d:%s", path, err.LineNumber, err.AdditionalIdenticalErrorCount, err.Message.Error())
 	fingerprint := fmt.Sprintf("%x", md5.Sum([]byte(toHash)))
+	// Line numbers are 1-based, so put an error about the whole file on the first line
+	begin := max(err.LineNumber, 1)
 	return CodeclimateIssue{
 		Check:       checkName,
 		Description: err.Message.Error(),
@@ -42,8 +44,8 @@ func newCodeclimateIssue(err ValidationError, path string) CodeclimateIssue {
 		Location: CodeclimateLocation{
 			Path: path,
 			Lines: CodeclimateLines{
-				Begin: err.LineNumber,
-				End:   err.LineNumber + err.AdditionalIdenticalErrorCount,
+				Begin: begin,
+				End:   begin + err.AdditionalIdenticalErrorCount,
 			},
 		},
 	}
