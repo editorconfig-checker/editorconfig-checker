@@ -48,7 +48,13 @@ func IsExcluded(filePath string, config config.Config) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	return re.MatchString(relativeFilePath), nil
+	return matchesExclude(re, relativeFilePath), nil
+}
+
+// matchesExclude matches the path as given and in its cleaned form, so that
+// ./vendor/v.txt is matched as vendor/v.txt and patterns written for the given form still match.
+func matchesExclude(re *regexp.Regexp, relativeFilePath string) bool {
+	return re.MatchString(relativeFilePath) || re.MatchString(filepath.ToSlash(filepath.Clean(filepath.FromSlash(relativeFilePath))))
 }
 
 // GetMatchingExclude returns the exclude pattern matching the given file path, if excluded.
@@ -65,7 +71,7 @@ func GetMatchingExclude(filePath string, config config.Config) (string, bool, er
 		if err != nil {
 			continue
 		}
-		if re.MatchString(relativeFilePath) {
+		if matchesExclude(re, relativeFilePath) {
 			return pattern, true, nil
 		}
 	}
