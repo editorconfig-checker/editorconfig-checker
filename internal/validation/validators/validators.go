@@ -19,7 +19,7 @@ import (
 var (
 	spaceRegexp           = regexp.MustCompile(`^( )*([^ \t]|$)`)
 	tabRegexp             = regexp.MustCompile("^(\t)*( \\* ?|[^ \t]|$)")
-	spacesAfterTabsRegexp = regexp.MustCompile("(^(\t)*\\S)|(^(\t)+( )*\\S)|(^ \\S)")
+	spacesAfterTabsRegexp = regexp.MustCompile("(^(\t)*\\S)|(^(\t)+( )*(\\S|$))|(^ \\S)")
 	finalNewlineRegexp    = regexp.MustCompile("(\n|\r|\r\n)$")
 )
 
