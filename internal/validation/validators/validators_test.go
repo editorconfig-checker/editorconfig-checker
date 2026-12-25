@@ -218,6 +218,9 @@ func TestTab(t *testing.T) {
 		{"	   bla", spacesAllowed, nil},
 		{"	 bla", spacesAllowed, nil},
 		{"		  xx", spacesAllowed, nil},
+		{"	", spacesAllowed, nil},
+		{"	  ", spacesAllowed, nil},
+		{"  ", spacesAllowed, errors.New("wrong indentation type (spaces instead of tabs)")},
 
 		{"", spacesForbidden, nil},
 		{"x", spacesForbidden, nil},
