@@ -11,6 +11,7 @@ import (
 	"github.com/gkampitakis/go-snaps/snaps"
 
 	// x-release-please-start-major
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/outputformat"
 	// x-release-please-end
 )
@@ -322,6 +323,17 @@ func TestMainFormatIsNotAutodetectedOutsideOfCI(t *testing.T) {
 
 	// nothing sets a format, so it stays unset and `error.PrintErrors` falls back to the default format
 	expectFormatAfterParsing(t, "")
+}
+
+func TestMainConfigurationFileCreatedByInitKeepsTheAutodetectedFormat(t *testing.T) {
+	simulateGithubActions(t)
+
+	configFile := filepath.Join(t.TempDir(), "config.json")
+	if err := config.NewConfig([]string{configFile}).Save(version); err != nil {
+		t.Fatal(err)
+	}
+
+	expectFormatAfterParsing(t, outputformat.GithubActions, "--config", configFile)
 }
 
 func TestMainExplicitArgumentWinsOverTheAutodetectedFormat(t *testing.T) {
