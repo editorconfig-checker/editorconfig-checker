@@ -131,3 +131,83 @@ testdata/trailing-whitespace.txt:
 1 errors found
 
 ---
+
+[TestMainColorSupport/color-always - 1]
+[33;1mtestdata/trailing-whitespace.txt:[33;0m
+[31;1m 1: trailing whitespace[33;0m
+[31;1m
+1 errors found[33;0m
+
+---
+
+[TestMainColorSupport/color-never - 1]
+testdata/trailing-whitespace.txt:
+    1: trailing whitespace
+
+1 errors found
+
+---
+
+[TestMainColorSupport/color-auto - 1]
+[33;1mtestdata/trailing-whitespace.txt:[33;0m
+[31;1m 1: trailing whitespace[33;0m
+[31;1m
+1 errors found[33;0m
+
+---
+
+[TestMainColorSupport/envvar-color-auto - 1]
+testdata/trailing-whitespace.txt:
+    1: trailing whitespace
+
+1 errors found
+
+---
+
+[TestMainColorSupport/color-off-auto - 1]
+[33;1mtestdata/trailing-whitespace.txt:[33;0m
+[31;1m 1: trailing whitespace[33;0m
+[31;1m
+1 errors found[33;0m
+
+---
+
+[TestMainColorSupport/color-true - 1]
+[33;1mtestdata/trailing-whitespace.txt:[33;0m
+[31;1m 1: trailing whitespace[33;0m
+[31;1m
+1 errors found[33;0m
+
+---
+
+[TestMainColorSupport/color-false - 1]
+testdata/trailing-whitespace.txt:
+    1: trailing whitespace
+
+1 errors found
+
+---
+
+[TestMainColorSupport/config-no-arg - 1]
+testdata/trailing-whitespace.txt:
+    1: trailing whitespace
+
+1 errors found
+
+---
+
+[TestMainColorSupport/config-color-on - 1]
+[33;1mtestdata/trailing-whitespace.txt:[33;0m
+[31;1m 1: trailing whitespace[33;0m
+[31;1m
+1 errors found[33;0m
+
+---
+
+[TestMainColorSupport/config-color-auto - 1]
+testdata/trailing-whitespace.txt:
+    1: trailing whitespace
+
+1 errors found
+
+---
