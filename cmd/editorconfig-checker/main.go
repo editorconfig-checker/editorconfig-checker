@@ -53,7 +53,18 @@ var (
 	cpuprofile      string
 )
 
-var colorExplicitlySet bool
+// colorMode says when the output is colored
+type colorMode int
+
+const (
+	// colorAuto colors the output if it is displayed somewhere that supports it
+	colorAuto colorMode = iota
+	colorAlways
+	colorNever
+)
+
+// cmdlineColor is the mode asked for with -color or -no-color
+var cmdlineColor colorMode
 
 var detectOutputFormat = func() (outputformat.OutputFormat, bool) {
 	if ciinfo.IsVendor("GITHUB_ACTIONS") {
@@ -62,16 +73,72 @@ var detectOutputFormat = func() (outputformat.OutputFormat, bool) {
 	return outputformat.Default, false
 }
 
-func enableNoColor(string) error {
-	cmdlineConfig.NoColor = true
-	colorExplicitlySet = true
+// detectColorSupport tells whether the standard output displays ANSI colors: it is a
+// terminal, or the log of a CI, which is no terminal but shows them too
+var detectColorSupport = func() bool {
+	if ciinfo.IsCI {
+		return true
+	}
+	if os.Getenv("TERM") == "dumb" {
+		return false
+	}
+	stat, err := os.Stdout.Stat()
+	return err == nil && stat.Mode()&os.ModeCharDevice != 0
+}
+
+// setColor handles -color, which stands for -color=always, and -color=<when>
+func setColor(when string) error {
+	switch when {
+	case "always":
+		cmdlineColor = colorAlways
+	case "auto":
+		cmdlineColor = colorAuto
+	case "never":
+		cmdlineColor = colorNever
+	default:
+		// -color without a value arrives as "true"
+		enabled, err := strconv.ParseBool(when)
+		if err != nil {
+			return errors.New("must be always, auto or never")
+		}
+		if enabled {
+			cmdlineColor = colorAlways
+		} else {
+			cmdlineColor = colorNever
+		}
+	}
 	return nil
 }
 
-func disableNoColor(string) error {
-	cmdlineConfig.NoColor = false
-	colorExplicitlySet = true
+func disableColor(string) error {
+	cmdlineColor = colorNever
 	return nil
+}
+
+// noColorRequested tells whether the NO_COLOR environment variable is in effect
+func noColorRequested() bool {
+	value := os.Getenv("NO_COLOR")
+	if value == "" {
+		return false
+	}
+	noColor, err := strconv.ParseBool(value)
+	// a value that does not parse as a boolean is an arbitrary value,
+	// so the user intended to disable the color by setting it
+	return err != nil || noColor
+}
+
+// noColor decides whether the output stays uncolored: an argument takes precedence over the
+// environment variable, the config file and what the output supports
+func noColor(configuredNoColor bool, format outputformat.OutputFormat) bool {
+	switch cmdlineColor {
+	case colorAlways:
+		return false
+	case colorNever:
+		return true
+	}
+	// GitHub Actions annotations do not parse ANSI color codes; they render
+	// as literal escape sequences and break the annotation format. See #537.
+	return configuredNoColor || format == outputformat.GithubActions || noColorRequested() || !detectColorSupport()
 }
 
 func init() {
@@ -89,8 +156,8 @@ func init() {
 	flag.BoolVar(&cmdlineConfig.Verbose, "verbose", false, "print debugging information")
 	flag.BoolVar(&cmdlineConfig.Verbose, "v", false, "print debugging information")
 	flag.BoolVar(&cmdlineConfig.Debug, "debug", false, "print debugging information")
-	flag.BoolFunc("no-color", "disables printing color", enableNoColor)
-	flag.BoolFunc("color", "enables printing color", disableNoColor)
+	flag.BoolFunc("no-color", "disables printing color, the same as -color=never", disableColor)
+	flag.BoolFunc("color", "when to print color: -color=always, -color=auto or -color=never. -color is the same as -color=always (default auto)", setColor)
 	flag.BoolVar(&cmdlineConfig.Disable.TrimTrailingWhitespace, "disable-trim-trailing-whitespace", false, "disables the trailing whitespace check")
 	flag.BoolVar(&cmdlineConfig.Disable.EndOfLine, "disable-end-of-line", false, "disables the end-of-line check")
 	flag.BoolVar(&cmdlineConfig.Disable.InsertFinalNewline, "disable-insert-final-newline", false, "disables the final newline check")
@@ -108,20 +175,7 @@ func parseArguments() {
 	cmdlineExclude = ""
 	cmdlineConfig = config.Config{}
 	writeConfigFile = false
-	colorExplicitlySet = false
-
-	// check the NO_COLOR environment variable before parsing the arguments, so the arguments can override
-	if nocolor := os.Getenv("NO_COLOR"); nocolor != "" {
-		nocolorParsedAsBool, err := strconv.ParseBool(nocolor)
-		if err != nil {
-			// value did not parse as a boolean,
-			// so the user intended to enable NoColor by setting an arbitrary value
-			nocolorParsedAsBool = true
-		}
-		if nocolorParsedAsBool {
-			_ = enableNoColor("")
-		}
-	}
+	cmdlineColor = colorAuto
 
 	flag.Parse()
 
@@ -135,7 +189,8 @@ func parseArguments() {
 	currentConfig = config.NewConfig(configPaths)
 	loggerInjectionHook()
 
-	currentConfig.Logger.NoColor = cmdlineConfig.NoColor
+	// for the errors printed before the config file is read
+	currentConfig.Logger.NoColor = noColor(false, cmdlineConfig.Format)
 
 	if writeConfigFile {
 		err := currentConfig.Save(version)
@@ -174,19 +229,10 @@ func parseArguments() {
 		}
 	}
 
-	// GitHub Actions annotations do not parse ANSI color codes; they render
-	// as literal escape sequences and break the annotation format. Default to
-	// no-color when the effective output format is `github-actions`, but let
-	// an explicit --color / --no-color flag take precedence. See #537.
-	effectiveFormat := currentConfig.Format
-	if cmdlineConfig.Format.IsValid() {
-		effectiveFormat = cmdlineConfig.Format
-	}
-	if effectiveFormat == outputformat.GithubActions && !colorExplicitlySet {
-		cmdlineConfig.NoColor = true
-	}
-
 	currentConfig.Merge(cmdlineConfig)
+
+	currentConfig.NoColor = noColor(currentConfig.NoColor, currentConfig.Format)
+	currentConfig.Logger.NoColor = currentConfig.NoColor
 }
 
 // Main function, dude

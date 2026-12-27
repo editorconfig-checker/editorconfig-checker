@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gkampitakis/ciinfo"
 	"github.com/gkampitakis/go-snaps/snaps"
 
 	// x-release-please-start-major
@@ -224,6 +225,7 @@ func TestMainColorSupport(t *testing.T) {
 	// these snapshots capture the coloring of the default format, which the
 	// autodetected `github-actions` format would replace when running inside a CI
 	simulateNoCI(t)
+	simulateColorSupport(t, true)
 
 	tests := []struct {
 		name string
@@ -253,6 +255,19 @@ func TestMainColorSupport(t *testing.T) {
 		// flag overrides the default.
 		{"format-github-actions-no-color", env{}, args{"--format", "github-actions"}},
 		{"format-github-actions-color-override", env{}, args{"--color", "--format", "github-actions"}},
+		// `--color` takes a value
+		{"color-always", env{"NO_COLOR": "1"}, args{"--color=always"}},
+		{"color-never", env{}, args{"--color=never"}},
+		{"color-auto", env{}, args{"--color=auto"}},
+		{"envvar-color-auto", env{"NO_COLOR": "1"}, args{"--color=auto"}},
+		{"color-off-auto", env{}, args{"--no-color", "--color=auto"}},
+		// the boolean values were accepted before, but always enabled the color
+		{"color-true", env{"NO_COLOR": "1"}, args{"--color=true"}},
+		{"color-false", env{}, args{"--color=false"}},
+		// an argument wins over the config file, and the env var does not
+		{"config-no-arg", env{}, args{"--config", "testdata/no-color.json"}},
+		{"config-color-on", env{}, args{"--color", "--config", "testdata/no-color.json"}},
+		{"config-color-auto", env{"NO_COLOR": "0"}, args{"--color=auto", "--config", "testdata/no-color.json"}},
 	}
 
 	// we use the error message of a missing config file to test the coloredness of the output
@@ -271,6 +286,123 @@ func TestMainColorSupport(t *testing.T) {
 			snaps.MatchSnapshot(t, output)
 		})
 	}
+}
+
+// without an argument the output is only colored where the color is displayed
+func TestMainColorWithoutSupport(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	simulateNoCI(t)
+	simulateColorSupport(t, false)
+
+	for _, test := range []struct {
+		arg     string
+		colored bool
+	}{
+		{"--color=auto", false},
+		{"--color=always", true},
+		{"--color", true},
+		{"--no-color", false},
+		{"", false},
+	} {
+		t.Run("arg "+test.arg, func(t *testing.T) {
+			args := []string{`--exclude=""`, "--ignore-defaults", "testdata/trailing-whitespace.txt"}
+			if test.arg != "" {
+				args = append([]string{test.arg}, args...)
+			}
+			output, _ := runWithArguments(t, args...)
+			if !strings.Contains(output, "trailing whitespace") {
+				t.Fatalf("the check reported nothing: %q", output)
+			}
+			if colored := strings.Contains(output, "\x1b["); colored != test.colored {
+				t.Errorf("colored is %v, want %v: %q", colored, test.colored, output)
+			}
+		})
+	}
+}
+
+// the errors printed before the config file is read are colored the same way; their text
+// depends on the operating system
+func TestMainColorOfEarlyErrors(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	simulateNoCI(t)
+	simulateColorSupport(t, true)
+
+	for _, test := range []struct {
+		args    []string
+		colored bool
+	}{
+		{[]string{}, true},
+		{[]string{"--color=never"}, false},
+		{[]string{"--format", "github-actions"}, false},
+		{[]string{"--format", "github-actions", "--color"}, true},
+	} {
+		t.Run(strings.Join(test.args, " "), func(t *testing.T) {
+			output, code := runWithArguments(t, append(test.args, "--config", "testdata/does-not-exist.json")...)
+			if code != exitCodeConfigFileNotFound {
+				t.Fatalf("main exited with return code %d, but we expected %d", code, exitCodeConfigFileNotFound)
+			}
+			if colored := strings.Contains(output, "\x1b["); colored != test.colored {
+				t.Errorf("colored is %v, want %v: %q", colored, test.colored, output)
+			}
+		})
+	}
+}
+
+func TestDetectColorSupport(t *testing.T) {
+	initialIsCI, initialStdout := ciinfo.IsCI, os.Stdout
+	t.Cleanup(func() {
+		ciinfo.IsCI, os.Stdout = initialIsCI, initialStdout
+	})
+
+	file, err := os.Create(filepath.Join(t.TempDir(), "output.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+	// a character device, as a terminal is
+	device, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = device.Close() })
+
+	for _, test := range []struct {
+		name   string
+		stdout *os.File
+		term   string
+		ci     bool
+		want   bool
+	}{
+		{"file", file, "xterm", false, false},
+		{"device", device, "xterm", false, true},
+		{"dumb device", device, "dumb", false, false},
+		{"file in a CI", file, "dumb", true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("TERM", test.term)
+			ciinfo.IsCI, os.Stdout = test.ci, test.stdout
+			if got := detectColorSupport(); got != test.want {
+				t.Errorf("detectColorSupport() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestSetColorRefusesUnknownValues(t *testing.T) {
+	if err := setColor("sometimes"); err == nil {
+		t.Error("setColor accepted an unknown value")
+	}
+}
+
+func simulateColorSupport(t *testing.T, supported bool) {
+	t.Helper()
+
+	initialDetectColorSupport := detectColorSupport
+	t.Cleanup(func() {
+		detectColorSupport = initialDetectColorSupport
+	})
+
+	detectColorSupport = func() bool { return supported }
 }
 
 // the environment running these tests may be a CI itself, so tests that depend on

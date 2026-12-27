@@ -169,7 +169,7 @@ exclude patterns still apply).
 
 OPTIONS:
   -color
-        enables printing color
+        when to print color: -color=always, -color=auto or -color=never. -color is the same as -color=always (default auto)
   -config string
         config
   -cpuprofile string
@@ -208,7 +208,7 @@ OPTIONS:
   -init
         creates an initial configuration
   -no-color
-        disables printing color
+        disables printing color, the same as -color=never
   -v  print debugging information
   -verbose
         print debugging information
@@ -312,7 +312,7 @@ The `$schema` property is an optional field for specifying the JSON Schema and i
 | `Debug` | bool | `false` | Print debugging information |
 | `IgnoreDefaults` | bool | `false` | Ignore the [default exclude patterns](#default-excludes) |
 | `SpacesAfterTabs` | bool | `false` | Allow spaces after tabs in indentation (mixed indentation). When `false`, spaces following tabs are flagged as errors |
-| `NoColor` | bool | `false` | Disable colored output |
+| `NoColor` | bool | `false` | Disable colored output, unless `-color` or `-color=always` is given |
 | `Exclude` | string[] | `[]` | Regular expressions for files to exclude from checking |
 | `AllowedContentTypes` | string[] | `[]` | Additional content types to check (added to the defaults listed below) |
 | `PassedFiles` | string[] | `[]` | Explicit list of files, directories, or shell-style glob patterns (e.g. `src/*.go`) to check. When set, only these paths are checked instead of auto-discovering files from the working directory or git. Glob patterns that don't match any file are left as-is so a subsequent content-type check surfaces the missing path |
@@ -322,6 +322,8 @@ The `$schema` property is an optional field for specifying the JSON Schema and i
 You can set any of the options under the `"Disable"` section to `true` to disable those particular checks.
 
 You could also specify command line arguments, and they will get merged with the configuration file. The command line arguments have a higher precedence than the configuration.
+
+Without `-color` or `-no-color`, the output is colored on a terminal and in a CI, unless `NoColor` or the [`NO_COLOR`](https://no-color.org/) environment variable is set, the format is `github-actions`, or `TERM` is `dumb` on a terminal.
 
 You can create a configuration with the `init`-flag. If you specify a `config`-path it will be created there.
 
