@@ -424,6 +424,10 @@ func TestFixFileDirectiveScopes(t *testing.T) {
 		{"disable-block", "// editorconfig-checker-disable  \na \n// editorconfig-checker-enable  \nb \n", "// editorconfig-checker-disable  \na \n// editorconfig-checker-enable\nb\n"},
 		{"disable-line", "a  // editorconfig-checker-disable-line  \nb  \n", "a  // editorconfig-checker-disable-line  \nb\n"},
 		{"disable-next-line", "// editorconfig-checker-disable-next-line  \na  \nb  \n", "// editorconfig-checker-disable-next-line\na  \nb\n"},
+		{"disable-file rule", "// editorconfig-checker-disable-file rule:trim-trailing-whitespace\na \n", "// editorconfig-checker-disable-file rule:trim-trailing-whitespace\na \n"},
+		{"disable-file other rule", "// editorconfig-checker-disable-file rule:indentation\na \n", "// editorconfig-checker-disable-file rule:indentation\na\n"},
+		{"other rule", "a  // editorconfig-checker-disable-line rule:indentation  \n", "a  // editorconfig-checker-disable-line rule:indentation\n"},
+		{"rule", "// editorconfig-checker-disable rule:trim-trailing-whitespace  \na  \n// editorconfig-checker-enable  \nb  \n", "// editorconfig-checker-disable rule:trim-trailing-whitespace  \na  \n// editorconfig-checker-enable\nb\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -440,7 +444,7 @@ func TestFixFileDirectiveScopes(t *testing.T) {
 			if string(got) != tt.want {
 				t.Fatalf("got %q, want %q", got, tt.want)
 			}
-			if changed == (tt.name == "disable-file") {
+			if changed == (tt.input == tt.want) {
 				t.Fatalf("changed=%v for %s", changed, tt.name)
 			}
 		})

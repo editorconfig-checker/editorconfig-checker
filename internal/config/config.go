@@ -157,6 +157,32 @@ type DisabledChecks struct {
 	MaxLineLength          bool
 }
 
+// With returns the checks that are disabled in d or in other
+func (d DisabledChecks) With(other DisabledChecks) DisabledChecks {
+	return DisabledChecks{
+		Charset:                d.Charset || other.Charset,
+		EndOfLine:              d.EndOfLine || other.EndOfLine,
+		Indentation:            d.Indentation || other.Indentation,
+		InsertFinalNewline:     d.InsertFinalNewline || other.InsertFinalNewline,
+		TrimTrailingWhitespace: d.TrimTrailingWhitespace || other.TrimTrailingWhitespace,
+		IndentSize:             d.IndentSize || other.IndentSize,
+		MaxLineLength:          d.MaxLineLength || other.MaxLineLength,
+	}
+}
+
+// Without returns the checks that are disabled in d, but not in other
+func (d DisabledChecks) Without(other DisabledChecks) DisabledChecks {
+	return DisabledChecks{
+		Charset:                d.Charset && !other.Charset,
+		EndOfLine:              d.EndOfLine && !other.EndOfLine,
+		Indentation:            d.Indentation && !other.Indentation,
+		InsertFinalNewline:     d.InsertFinalNewline && !other.InsertFinalNewline,
+		TrimTrailingWhitespace: d.TrimTrailingWhitespace && !other.TrimTrailingWhitespace,
+		IndentSize:             d.IndentSize && !other.IndentSize,
+		MaxLineLength:          d.MaxLineLength && !other.MaxLineLength,
+	}
+}
+
 // NewConfig initializes a new config
 func NewConfig(configPaths []string) *Config {
 	var config Config
@@ -270,7 +296,7 @@ func (c *Config) Merge(config Config) {
 		c.PassedFiles = config.PassedFiles
 	}
 
-	c.mergeDisabled(config.Disable)
+	c.Disable = c.Disable.With(config.Disable)
 
 	if c.Logger == nil {
 		c.Logger = logger.GetLogger()
@@ -280,38 +306,6 @@ func (c *Config) Merge(config Config) {
 		DebugEnabled:   c.Debug || config.Debug,
 		NoColor:        c.NoColor || config.NoColor,
 	})
-}
-
-// mergeDisabled merges the disabled checks into the config
-// This is here because cyclomatic complexity of gocyclo was about 15 :/
-func (c *Config) mergeDisabled(disabled DisabledChecks) {
-	if disabled.EndOfLine {
-		c.Disable.EndOfLine = disabled.EndOfLine
-	}
-
-	if disabled.TrimTrailingWhitespace {
-		c.Disable.TrimTrailingWhitespace = disabled.TrimTrailingWhitespace
-	}
-
-	if disabled.InsertFinalNewline {
-		c.Disable.InsertFinalNewline = disabled.InsertFinalNewline
-	}
-
-	if disabled.Indentation {
-		c.Disable.Indentation = disabled.Indentation
-	}
-
-	if disabled.IndentSize {
-		c.Disable.IndentSize = disabled.IndentSize
-	}
-
-	if disabled.MaxLineLength {
-		c.Disable.MaxLineLength = disabled.MaxLineLength
-	}
-
-	if disabled.Charset {
-		c.Disable.Charset = disabled.Charset
-	}
 }
 
 // GetExcludesAsRegularExpression returns the excludes as a combined regular expression

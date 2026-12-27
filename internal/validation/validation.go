@@ -13,6 +13,7 @@ import (
 
 	// x-release-please-start-major
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/directive"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/encoding"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/error"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/files"
@@ -58,15 +59,7 @@ func ValidateFile(filePath string, config config.Config) []error.ValidationError
 
 // ValidateFileWithDefinition Validates a single file with a given editorconfig definition and returns the errors
 func ValidateFileWithDefinition(filePath string, config config.Config, def *editorconfig.Definition) []error.ValidationError {
-	const directivePrefix = "editorconfig-checker-"
-	const directiveDisable = directivePrefix + "disable"
-	const directiveDisableFile = directivePrefix + "disable-file"
-	const directiveDisableLine = directivePrefix + "disable-line"
-	const directiveDisableNextLine = directivePrefix + "disable-next-line"
-	const directiveEnable = directivePrefix + "enable"
-
 	var validationErrors []error.ValidationError
-	var isDisabled = false
 
 	var charset string
 
@@ -92,10 +85,16 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 	}
 	lines := files.ReadLines(fileContent, property(def, "end_of_line"))
 
-	// return if first line contains editorconfig-checker-disable-file
-	if len(lines) == 0 || strings.Contains(lines[0], directiveDisableFile) {
+	if len(lines) == 0 {
 		return validationErrors
 	}
+
+	// return if the first line contains editorconfig-checker-disable-file without rules
+	disabledInFile := directive.File(lines[0])
+	if disabledInFile == directive.All {
+		return validationErrors
+	}
+	config.Disable = config.Disable.With(disabledInFile)
 
 	fileInformation := files.FileInformation{Content: fileContent, FilePath: filePath, Editorconfig: def}
 	validationError := ValidateFinalNewline(fileInformation, config)
@@ -120,59 +119,19 @@ func ValidateFileWithDefinition(filePath string, config config.Config, def *edit
 		validationErrors = append(validationErrors, validationError)
 	}
 
-	var disableNextLineFound bool // used to ignore the line when editorconfig-checker-disable-next-line was found on previous line
+	disabledInConfig := config.Disable
+	var directives directive.Scanner
 	for lineNumber, line := range lines {
-		// search for editorconfig-checker-enable
-		// but only if not disabled for performance reasons
-		if isDisabled && strings.Contains(line, directiveEnable) {
-			isDisabled = false
+		disabledInLine, errs := directives.Next(line)
+		for _, err := range errs {
+			validationErrors = append(validationErrors, error.ValidationError{LineNumber: lineNumber + 1, Message: err})
 		}
 
-		// check for the status of the previous line (it was the next line on previous loop iteration)
-		if disableNextLineFound {
-			// editorconfig-checker-disable-next-line was found on previous line
-
-			// check for successive editorconfig-checker-disable-next-line
-			disableNextLineFound = strings.Contains(line, directiveDisableNextLine)
-
-			// there is no need to check for editorconfig-checker-disable-line here, since line will be skipped
-
-			// skip current line
-			continue
-		}
-
-		if isDisabled {
+		if disabledInLine == directive.All {
 			// no need to check further if disabled, for performance reasons
 			continue
 		}
-
-		if directiveIndex := strings.Index(line, directiveDisable); directiveIndex != -1 {
-			// a directive STARTING with editorconfig-checker-disable was found
-			// let's check the possible modifiers
-
-			directiveText := line[directiveIndex:] // shorten the text for performance reasons
-
-			// this variable is here for reability, code could have been simplified, but it would have been harder to read
-			activateDisable := true
-
-			// check for editorconfig-checker-disable-next-line, and set status for next line
-			if strings.Contains(directiveText, directiveDisableNextLine) {
-				disableNextLineFound = true
-				// it's not a editorconfig-checker-disable, there is no reason to disable all the following lines
-				activateDisable = false
-			}
-
-			if strings.Contains(directiveText, directiveDisableLine) {
-				// found editorconfig-checker-disable-line, skip current line
-				continue
-			}
-
-			if activateDisable {
-				// found editorconfig-checker-disable, skip current line and all following
-				isDisabled = true
-				continue
-			}
-		}
+		config.Disable = disabledInConfig.With(disabledInLine)
 
 		fileInformation = files.FileInformation{Line: line, FilePath: filePath, LineNumber: lineNumber, Editorconfig: def}
 		validationError = ValidateTrailingWhitespace(fileInformation, config)

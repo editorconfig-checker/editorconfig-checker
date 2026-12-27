@@ -13,6 +13,7 @@ import (
 
 	// x-release-please-start-major
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/directive"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/encoding"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/utils"
 	// x-release-please-end
@@ -64,7 +65,7 @@ func readFixableFile(filePath string, cfg config.Config) (os.FileInfo, []byte, b
 		verbose(&cfg, "Skipping %s: binary-like content", filePath)
 		return info, nil, false, nil
 	}
-	if hasDisableFile(content) {
+	if disabledInFile(content) == directive.All {
 		return info, nil, false, nil
 	}
 	if !utf8.Valid(content) {
@@ -91,6 +92,8 @@ func fixContent(original []byte, cfg config.Config, def *editorconfig.Definition
 	if bytes.HasPrefix(content, []byte{0xef, 0xbb, 0xbf}) {
 		bom, content = append([]byte(nil), content[:3]...), content[3:]
 	}
+
+	cfg.Disable = cfg.Disable.With(disabledInFile(content))
 
 	desiredEOL, valid := configuredEOL(def.Raw["end_of_line"])
 	if !valid {
@@ -313,38 +316,10 @@ func splitLines(content []byte) []linePart {
 	// Match the line-scoped directives understood by validation. Global rules
 	// (line endings and final newlines) are intentionally not line-scoped, but
 	// trailing whitespace is.
-	const (
-		disable              = "editorconfig-checker-disable"
-		disableLine          = "editorconfig-checker-disable-line"
-		disableNextDirective = "editorconfig-checker-disable-next-line"
-		enable               = "editorconfig-checker-enable"
-	)
-	disabled, disableNext := false, false
+	var directives directive.Scanner
 	for i := range result {
-		line := string(result[i].text)
-		if disabled && strings.Contains(line, enable) {
-			disabled = false
-		}
-		result[i].disabled = disabled || disableNext
-		if disableNext {
-			disableNext = false
-		}
-		idx := strings.Index(line, disable)
-		if idx < 0 {
-			continue
-		}
-		directive := line[idx:]
-		if strings.Contains(directive, disableNextDirective) {
-			disableNext = true
-		}
-		if strings.Contains(directive, disableLine) {
-			result[i].disabled = true
-		}
-		if !strings.Contains(directive, disableNextDirective) && !strings.Contains(directive, disableLine) {
-			disabled = true
-			// A block-disable directive is itself skipped by validation.
-			result[i].disabled = true
-		}
+		disabled, _ := directives.Next(string(result[i].text))
+		result[i].disabled = disabled.TrimTrailingWhitespace
 	}
 	return result
 }
@@ -369,7 +344,8 @@ func detectFinalEOL(content []byte) string {
 	return "\n"
 }
 
-func hasDisableFile(content []byte) bool {
+// disabledInFile returns the checks that the first line disables for the whole file
+func disabledInFile(content []byte) config.DisabledChecks {
 	first := content
 	hasLF := utils.FileHasLF(content)
 	for i := 0; i < len(content); {
@@ -380,5 +356,5 @@ func hasDisableFile(content []byte) bool {
 		}
 		i++
 	}
-	return bytes.Contains(first, []byte("editorconfig-checker-disable-file"))
+	return directive.File(string(first))
 }
