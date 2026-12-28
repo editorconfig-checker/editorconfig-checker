@@ -120,6 +120,11 @@ func TestScanner(t *testing.T) {
 			want:  []config.DisabledChecks{indent, none, indent, none},
 		},
 		{
+			name:  "a line in a block that disables everything can't skip the next one",
+			lines: []string{"# editorconfig-checker-disable", "# editorconfig-checker-disable-next-line", "# editorconfig-checker-enable", "a"},
+			want:  []config.DisabledChecks{All, All, none, none},
+		},
+		{
 			name:  "a colon after the directive",
 			lines: []string{"# editorconfig-checker-disable-line: rule:indentation"},
 			want:  []config.DisabledChecks{indent},
