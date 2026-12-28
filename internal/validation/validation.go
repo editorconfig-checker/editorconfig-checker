@@ -233,8 +233,12 @@ func ValidateLineEnding(fileInformation files.FileInformation, config config.Con
 
 // ValidateIndentation runs the Indentation validator and processes the error into the proper type
 func ValidateIndentation(fileInformation files.FileInformation, config config.Config) error.ValidationError {
-	var indentSize int
-	indentSize, err := strconv.Atoi(fileInformation.Editorconfig.Raw["indent_size"])
+	size := property(fileInformation.Editorconfig, "indent_size")
+	// With the value `tab` the indent size is the tab size
+	if size == "tab" {
+		size = property(fileInformation.Editorconfig, "tab_width")
+	}
+	indentSize, err := strconv.Atoi(size)
 	// Set indentSize to zero if there is no indentSize set
 	if err != nil {
 		indentSize = 0
