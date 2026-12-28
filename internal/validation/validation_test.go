@@ -9,6 +9,7 @@ import (
 	// x-release-please-start-major
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/config"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/files"
+
 	// x-release-please-end
 
 	"github.com/editorconfig/editorconfig-core-go/v2"
