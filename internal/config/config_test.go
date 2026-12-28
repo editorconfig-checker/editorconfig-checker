@@ -286,6 +286,41 @@ func TestGetExcludePatterns(t *testing.T) {
 	}
 }
 
+func TestDisabledChecksWithAndWithout(t *testing.T) {
+	all := DisabledChecks{
+		Charset:                true,
+		EndOfLine:              true,
+		Indentation:            true,
+		InsertFinalNewline:     true,
+		TrimTrailingWhitespace: true,
+		IndentSize:             true,
+		MaxLineLength:          true,
+	}
+	single := []DisabledChecks{
+		{Charset: true},
+		{EndOfLine: true},
+		{Indentation: true},
+		{InsertFinalNewline: true},
+		{TrimTrailingWhitespace: true},
+		{IndentSize: true},
+		{MaxLineLength: true},
+	}
+	var union DisabledChecks
+	for _, check := range single {
+		rest := all.Without(check)
+		if rest == all || rest.With(check) != all {
+			t.Errorf("all checks without %+v and with it again: got %+v and %+v", check, rest, rest.With(check))
+		}
+		if check.Without(check) != (DisabledChecks{}) || check.Without(rest) != check {
+			t.Errorf("%+v without itself and without the others: got %+v and %+v", check, check.Without(check), check.Without(rest))
+		}
+		union = union.With(check)
+	}
+	if union != all {
+		t.Errorf("every check: got %+v, want %+v", union, all)
+	}
+}
+
 func TestDefaultExcludesList(t *testing.T) {
 	list := DefaultExcludesList()
 	if len(list) == 0 {

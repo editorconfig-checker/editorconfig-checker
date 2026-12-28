@@ -234,7 +234,7 @@ Indentation, `indent_size`, `max_line_length`, and `charset` violations remain
 check-only. All non-UTF-8, invalid UTF-8, and binary-like files are skipped, as
 are symbolic links and empty files. Inline disable directives are honored for
 trailing whitespace, and files with `editorconfig-checker-disable-file` are
-skipped. A second `--fix` run is idempotent. Changes are written through a
+skipped, or only keep what its [rules](#excluding-rules) name. A second `--fix` run is idempotent. Changes are written through a
 same-directory temporary file and replacement; this is crash-resistant and
 atomic only where the operating system and filesystem provide those guarantees.
 Replacing a path does not update other hard links to the original file.
@@ -372,6 +372,32 @@ const myTemplateString = `
 `
 // editorconfig-checker-enable
 ```
+
+### Excluding Rules
+
+All of these comments turn every check off. To turn off only some of them, name the rules right after `editorconfig-checker-disable-line`, `editorconfig-checker-disable-next-line`, `editorconfig-checker-disable` or [`editorconfig-checker-disable-file`](#inline), each with `rule:` in front. A reason can follow.
+
+```markdown
+<!-- editorconfig-checker-disable rule:max-line-length rule:trim-trailing-whitespace because of the table -->
+| Permission      | Description                                                                              |
+|:----------------|:-----------------------------------------------------------------------------------------|
+| Disclose Source | Source code must be made available when the licensed material is distributed             |
+<!-- editorconfig-checker-enable -->
+```
+
+`editorconfig-checker-enable` turns on again what `editorconfig-checker-disable` turned off, and with rules only these.
+
+| Rule | Check |
+|------|-------|
+| `rule:indentation` | Indentation, both style and size |
+| `rule:indent-size` | Only the size of the indentation |
+| `rule:max-line-length` | Line length |
+| `rule:trim-trailing-whitespace` | Trailing whitespace |
+| `rule:charset` | Charset, only for `editorconfig-checker-disable-file` |
+| `rule:end-of-line` | Line endings, only for `editorconfig-checker-disable-file` |
+| `rule:insert-final-newline` | Final newline, only for `editorconfig-checker-disable-file` |
+
+A comment with any other rule is reported as an error.
 
 ### Excluding Paths
 

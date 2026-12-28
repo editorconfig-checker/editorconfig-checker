@@ -1,9 +1,11 @@
 package validation
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	// x-release-please-start-major
@@ -293,6 +295,70 @@ func TestValidateFileWithDefinitionCarriageReturnLineEndings(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+func TestValidateFileWithDefinitionDisabledRules(t *testing.T) {
+	definition := &editorconfig.Definition{Raw: map[string]string{
+		"charset":                  "utf-8-bom",
+		"end_of_line":              "lf",
+		"indent_style":             "space",
+		"indent_size":              "4",
+		"insert_final_newline":     "true",
+		"trim_trailing_whitespace": "true",
+		"max_line_length":          "80",
+	}}
+	// an indentation of three spaces, trailing whitespace and more than 80 characters
+	const line = "   three spaces, a line that is far too long and ends with a space, so it has it all "
+
+	tests := []struct {
+		name, content string
+		want          []string
+	}{
+		{
+			name:    "one rule in the next line",
+			content: "// editorconfig-checker-disable-next-line rule:max-line-length\n" + line + "\n",
+			want:    []string{"-1 charset", "2 trailing", "2 indentation"},
+		},
+		{
+			name:    "a block, then everything again",
+			content: "// editorconfig-checker-disable rule:indent-size rule:trim-trailing-whitespace\n" + line + "\n// editorconfig-checker-enable\n" + line + "\n",
+			want:    []string{"-1 charset", "2 length", "4 trailing", "4 indentation", "4 length"},
+		},
+		{
+			name:    "an unknown rule",
+			content: "// editorconfig-checker-" + "disable-next-line rule:max-length\n" + line + "\n",
+			want:    []string{"-1 charset", `1 unknown rule "max-length" in an editorconfig-checker comment`, "2 trailing", "2 indentation", "2 length"},
+		},
+		{
+			name:    "rules for the whole file",
+			content: "// editorconfig-checker-" + "disable-file rule:charset rule:insert-final-newline\n" + line,
+			want:    []string{"2 trailing", "2 indentation", "2 length"},
+		},
+	}
+
+	kinds := map[string]string{"trailing": "trailing", "wrong number": "indentation", "line too long": "length", "wrong character encoding": "charset"}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			filePath := filepath.Join(t.TempDir(), "file.txt")
+			if err := os.WriteFile(filePath, []byte(test.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			var got []string
+			for _, validationError := range ValidateFileWithDefinition(filePath, *config.NewConfig(nil), definition) {
+				kind := validationError.Message.Error()
+				for prefix, name := range kinds {
+					if strings.HasPrefix(kind, prefix) {
+						kind = name
+					}
+				}
+				got = append(got, fmt.Sprintf("%d %s", validationError.LineNumber, kind))
+			}
+			if !slices.Equal(got, test.want) {
+				t.Errorf("got %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 
