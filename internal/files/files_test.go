@@ -436,6 +436,40 @@ func TestGetFilesGlobPropagatesInvalidPattern(t *testing.T) {
 	}
 }
 
+func TestGetFilesFromDirectorySkipsExcludedSubtrees(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"node_modules", "vendor", "private"} {
+		path := filepath.Join(root, dir)
+		if err := os.Mkdir(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "skipped.txt"), []byte("skip\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep := filepath.Join(root, "keep.txt")
+	if err := os.WriteFile(keep, []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := config.NewConfig(nil)
+	cfg.Exclude = []string{"(^|/)vendor/", "(^|/)private$"}
+	var log bytes.Buffer
+	cfg.Logger.VerboseEnabled = true
+	cfg.Logger.SetWriter(&log)
+
+	files, err := GetFilesFromDirectory(root, *cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(files, []string{keep}) {
+		t.Errorf("expected only %s, got %v", keep, files)
+	}
+	if strings.Contains(log.String(), "skipped.txt") {
+		t.Errorf("walk visited files inside excluded directories:\n%s", log.String())
+	}
+}
+
 func TestGetFilesGlobMatchesDirectory(t *testing.T) {
 	tmp := t.TempDir()
 	dir := filepath.Join(tmp, "dirA")

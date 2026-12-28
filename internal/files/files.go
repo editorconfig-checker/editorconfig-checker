@@ -35,6 +35,10 @@ type FileInformation struct {
 
 // IsExcluded returns whether the file is excluded via arguments or config file
 func IsExcluded(filePath string, config config.Config) (bool, error) {
+	return isExcluded(filePath, config, false)
+}
+
+func isExcluded(filePath string, config config.Config, isDir bool) (bool, error) {
 	if len(config.Exclude) == 0 && config.IgnoreDefaults {
 		return false, nil
 	}
@@ -47,6 +51,11 @@ func IsExcluded(filePath string, config config.Config) (bool, error) {
 	re, err := config.CachedExcludesAsRegexp()
 	if err != nil {
 		return true, err
+	}
+	// Match directory patterns such as (^|/)node_modules/ before walking
+	// their contents. Paths relative to the working directory omit "./".
+	if isDir && relativeFilePath != "." && re.MatchString(relativeFilePath+"/") {
+		return true, nil
 	}
 	return re.MatchString(relativeFilePath), nil
 }
@@ -168,7 +177,7 @@ func GetFilesFromDirectory(rootDir string, config config.Config) ([]string, erro
 				return err
 			}
 		} else if fi.IsDir() {
-			if isExcluded, err := IsExcluded(fullPath, config); err == nil && isExcluded {
+			if excluded, err := isExcluded(fullPath, config, true); err == nil && excluded {
 				config.Logger.Verbose("Not adding %s and subentries to be checked, it is excluded", fullPath)
 				return fs.SkipDir
 			}
