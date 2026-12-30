@@ -132,6 +132,7 @@ func TestMerge(t *testing.T) {
 		NoColor:             true,
 		IgnoreDefaults:      true,
 		SpacesAfterTabs:     true,
+		Include:             regexp.MustCompile("^[a-z]+/"),
 		Exclude:             []string{"some-other"},
 		PassedFiles:         []string{"src"},
 		AllowedContentTypes: []string{"xml/"},
