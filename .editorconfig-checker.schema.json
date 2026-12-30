@@ -14,6 +14,11 @@
             "default": "",
             "description": "When set, the tool verifies this value matches the binary version and exits with an error if they differ. Useful for pinning a specific version in CI"
         },
+        "Changed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Limit automatic file discovery to unstaged Git changes"
+        },
         "Verbose": {
             "type": "boolean",
             "default": false,

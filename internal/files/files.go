@@ -239,8 +239,16 @@ func GetFiles(config config.Config) ([]string, error) {
 	// -z makes git print the paths verbatim and NUL-terminated. Without it, paths
 	// with unusual characters (by default any non-ASCII one, see core.quotePath)
 	// are printed quoted and escaped, and no such file would be found.
-	byteArray, err := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	args := []string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}
+	if config.Changed {
+		args = []string{"diff", "--name-only", "-z", "--relative", "--diff-filter=d", "--", "."}
+	}
+	byteArray, err := exec.Command("git", args...).Output()
 	if err != nil {
+		if config.Changed {
+			// Never expand a failed diff into a full directory walk, especially with --fix.
+			return nil, fmt.Errorf("--changed requires a Git working tree: git diff failed: %w", err)
+		}
 		// It is not a git repository.
 		cwd, err := os.Getwd()
 		if err != nil {
@@ -252,7 +260,13 @@ func GetFiles(config config.Config) ([]string, error) {
 
 	filesSlice := strings.SplitSeq(string(byteArray[:]), "\x00")
 
+	var previous string
 	for filePath := range filesSlice {
+		// A conflicted path can appear twice in a diff (unmerged and modified).
+		if config.Changed && filePath == previous {
+			continue
+		}
+		previous = filePath
 		if len(filePath) > 0 {
 			fi, err := os.Stat(filePath)
 

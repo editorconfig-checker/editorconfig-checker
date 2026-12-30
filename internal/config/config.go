@@ -127,6 +127,7 @@ type Config struct {
 
 	// CONFIG FILE
 	Version             string
+	Changed             bool
 	Verbose             bool
 	Format              outputformat.OutputFormat
 	Debug               bool
@@ -210,6 +211,10 @@ func (c *Config) Parse() error {
 
 // Merge merges a provided config with a config
 func (c *Config) Merge(config Config) {
+	if config.Changed {
+		c.Changed = true
+	}
+
 	if config.DryRun {
 		c.DryRun = config.DryRun
 	}
@@ -362,6 +367,7 @@ func (c Config) Save(version string) error {
 
 	type writtenConfig struct {
 		Version             string
+		Changed             bool
 		Verbose             bool
 		Format              string
 		Debug               bool
