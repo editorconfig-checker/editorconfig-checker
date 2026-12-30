@@ -163,11 +163,13 @@ See their respective documentation for installation and usage instructions.
 USAGE:
   editorconfig-checker [OPTIONS] [FILE...]
 
-With no FILE arguments, all files tracked by git are checked. When one or
-more FILE arguments are given, only those files are checked (the configured
-exclude patterns still apply).
+By default, files are discovered automatically. Use -changed for unstaged
+Git changes only. Explicit FILE arguments override automatic discovery.
+Configured exclusions still apply.
 
 OPTIONS:
+  -changed
+        limit automatic file discovery to unstaged Git changes
   -color
         enables printing color
   -config string
@@ -219,6 +221,17 @@ OPTIONS:
 If you run this tool from a repository root it will check all files which are added to the git repository and are text files. If the tool isn't able to determine a file type it will be added to be checked too.
 
 If you run this tool from a normal directory it will check all files which are text files. If the tool isn't able to determine a file type it will be added to be checked too.
+
+### Checking unstaged changes
+
+Run `editorconfig-checker --changed` to check files with unstaged changes under
+the current directory. Set `"Changed": true` in the configuration file to make
+this the default. Use `--changed --dry-run` to preview the selection.
+
+The checker uses `git diff --name-only`, so it skips untracked files, deleted
+files and files with only staged changes. If nothing matches, it checks nothing.
+If Git fails, the command reports an error. Explicit file arguments and
+`PassedFiles` take precedence over automatic discovery.
 
 ### Fixing files
 
@@ -308,6 +321,7 @@ The `$schema` property is an optional field for specifying the JSON Schema and i
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| `Changed` | bool | `false` | Limit automatic file discovery to [unstaged Git changes](#checking-unstaged-changes) |
 | `Verbose` | bool | `false` | Print verbose output during checking |
 | `Debug` | bool | `false` | Print debugging information |
 | `IgnoreDefaults` | bool | `false` | Ignore the [default exclude patterns](#default-excludes) |
