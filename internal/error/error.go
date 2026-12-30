@@ -259,6 +259,8 @@ func PrintErrorsAsCodeclimate(errors []ValidationErrors, config config.Config) {
 // PrintErrors prints the errors to the console
 func PrintErrors(errors []ValidationErrors, config config.Config) {
 	switch config.Format {
+	case outputformat.JUnit:
+		printErrorsAsJUnit(errors, config)
 	case outputformat.Codeclimate:
 		// codeclimate: A format that is compatible with the codeclimate format for GitLab CI.
 		// https://docs.gitlab.com/ee/ci/testing/code_quality.html#implement-a-custom-tool

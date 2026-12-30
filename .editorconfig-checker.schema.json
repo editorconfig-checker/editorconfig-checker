@@ -28,7 +28,8 @@
                 "default",
                 "codeclimate",
                 "gcc",
-                "github-actions"
+                "github-actions",
+                "junit"
             ]
         },
         "Debug": {

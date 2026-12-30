@@ -15,6 +15,7 @@ const (
 	Codeclimate   = OutputFormat("codeclimate")
 	GCC           = OutputFormat("gcc")
 	GithubActions = OutputFormat("github-actions")
+	JUnit         = OutputFormat("junit")
 )
 
 var ValidOutputFormats = []OutputFormat{
@@ -22,6 +23,7 @@ var ValidOutputFormats = []OutputFormat{
 	Codeclimate,
 	GCC,
 	GithubActions,
+	JUnit,
 }
 
 func GetArgumentChoiceText() string {
