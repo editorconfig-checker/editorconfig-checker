@@ -337,6 +337,35 @@ func TestGetFilesFromGitWithSpecialCharacters(t *testing.T) {
 	if !reflect.DeepEqual(files, names) {
 		t.Errorf("GetFiles(git): expected %q, got %q", names, files)
 	}
+
+	cfg := config.NewConfig(nil)
+	cfg.Changed = true
+	files, err = GetFiles(*cfg)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("expected no unstaged changes, got %q, %v", files, err)
+	}
+
+	if err := os.WriteFile("café.md", []byte("edited\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files, err = GetFiles(*cfg)
+	if err != nil || !reflect.DeepEqual(files, []string{"café.md"}) {
+		t.Fatalf("expected only the edited file, got %q, %v", files, err)
+	}
+}
+
+func TestGetFilesChangedDoesNotFallBackToDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "missing"))
+	if err := os.WriteFile("untracked.txt", []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := config.NewConfig(nil)
+	cfg.Changed = true
+	if files, err := GetFiles(*cfg); err == nil || len(files) != 0 {
+		t.Fatalf("expected a failed diff and no files, got %q, %v", files, err)
+	}
 }
 
 func TestGetFilesGlobPattern(t *testing.T) {
