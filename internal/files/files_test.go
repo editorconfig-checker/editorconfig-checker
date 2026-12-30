@@ -278,6 +278,60 @@ func TestGetFiles(t *testing.T) {
 	}
 }
 
+func TestIncludeUnavailableWorkingDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "check.txt")
+	if err := os.WriteFile(path, []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.NewConfig(nil)
+	cfg.IgnoreDefaults = true
+	cfg.Include = regexp.MustCompile("check")
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.Remove(dir); err != nil {
+		t.Skipf("cannot remove working directory: %v", err)
+	}
+
+	if paths, err := AddToFiles(nil, path, *cfg); err == nil || len(paths) != 0 {
+		t.Fatalf("expected an error resolving the include path, got %q, %v", paths, err)
+	}
+}
+
+func TestGetFilesInclude(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("src/nested", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"src/nested/check.py", "src/skip.yml", "src/notes.txt", "other.yml"} {
+		if err := os.WriteFile(name, []byte("hello\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const settings = `{"Include":"^src/.*\\.(py|yml)$","Exclude":["skip"]}`
+	if err := os.WriteFile("config.json", []byte(settings), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.NewConfig([]string{"config.json"})
+	if err := cfg.Parse(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, paths := range [][]string{
+		{"."},
+		{"./src/nested/check.py", "src/skip.yml", "src/notes.txt", "other.yml"},
+	} {
+		cfg.PassedFiles = paths
+		files, err := GetFiles(*cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) != 1 || filepath.Clean(files[0]) != filepath.Join("src", "nested", "check.py") {
+			t.Errorf("GetFiles(%q): expected only src/nested/check.py, got %q", paths, files)
+		}
+	}
+}
+
 func TestGetFilesFromGitWithSpecialCharacters(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -131,6 +132,7 @@ func TestMerge(t *testing.T) {
 		NoColor:             true,
 		IgnoreDefaults:      true,
 		SpacesAfterTabs:     true,
+		Include:             regexp.MustCompile("^[a-z]+/"),
 		Exclude:             []string{"some-other"},
 		PassedFiles:         []string{"src"},
 		AllowedContentTypes: []string{"xml/"},
@@ -196,6 +198,16 @@ func TestParse(t *testing.T) {
 		c.Disable.Charset != false {
 		t.Error(c.AllowedContentTypes)
 		t.Errorf("Expected config to have values from test file, got %v", c)
+	}
+}
+
+func TestInvalidInclude(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"Include":"["}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewConfig([]string{path}).Parse(); err == nil {
+		t.Fatal("expected an invalid Include expression to fail during configuration parsing")
 	}
 }
 

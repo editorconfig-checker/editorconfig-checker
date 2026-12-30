@@ -51,6 +51,11 @@
             "default": false,
             "description": "Disable colored output"
         },
+        "Include": {
+            "type": "string",
+            "default": "",
+            "description": "Only check files whose relative paths match this regular expression. Exclusions still apply."
+        },
         "Exclude": {
             "type": "array",
             "default": [],
