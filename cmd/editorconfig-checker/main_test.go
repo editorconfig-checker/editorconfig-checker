@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/xml"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -442,6 +443,37 @@ func TestMainExplicitMixedFilesValidAndExcluded(t *testing.T) {
 	}
 	if !strings.Contains(output, "skipped: changes.patch (excluded by pattern \\.patch$)") {
 		t.Errorf("expected skip warning for changes.patch, got %s", output)
+	}
+}
+
+func TestMainJUnit(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".editorconfig", []byte("root = true\n[*]\ntrim_trailing_whitespace = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("a&b.txt", []byte("one \ntwo \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	output, code := runWithArguments(t, "--format", "junit", "--debug", "--verbose", "a&b.txt")
+	if code != exitCodeErrorOccurred {
+		t.Fatalf("expected a validation failure, got exit code %d", code)
+	}
+	var suite struct {
+		XMLName  xml.Name `xml:"testsuite"`
+		Tests    int      `xml:"tests,attr"`
+		Failures int      `xml:"failures,attr"`
+		Case     struct {
+			Name    string `xml:"name,attr"`
+			Failure string `xml:"failure"`
+		} `xml:"testcase"`
+	}
+	if err := xml.Unmarshal([]byte(output), &suite); err != nil {
+		t.Fatal(err)
+	}
+	if suite.Tests != 1 || suite.Failures != 1 || suite.Case.Name != "a&b.txt" ||
+		!strings.Contains(suite.Case.Failure, "1-2:") || !strings.HasSuffix(output, "</testsuite>\n") {
+		t.Errorf("unexpected JUnit report: %s", output)
 	}
 }
 

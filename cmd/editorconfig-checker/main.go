@@ -16,6 +16,7 @@ import (
 	eccerror "github.com/editorconfig-checker/editorconfig-checker/v4/internal/error"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/files"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/fix"
+	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/logger"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/outputformat"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/utils"
 	"github.com/editorconfig-checker/editorconfig-checker/v4/internal/validation"
@@ -206,6 +207,14 @@ func main() {
 	}
 
 	config := *currentConfig
+	report := config
+	if config.Format == outputformat.JUnit && !config.Help && !config.ShowVersion && !config.DryRun {
+		// Keep diagnostics out of the XML stream, including debug output during consolidation.
+		report.Logger = logger.GetLogger()
+		report.Logger.SetWriter(config.Logger.GetWriter())
+		config.Logger.SetWriter(os.Stderr)
+	}
+
 	// force the exclude regexp to be compiled and cached
 	if _, err := config.CachedExcludesAsRegexp(); err != nil {
 		config.Logger.Error("Compiling exclude regexp: %v", err.Error())
@@ -266,7 +275,7 @@ func main() {
 
 	errors := validation.ProcessValidation(filePaths, config)
 
-	eccerror.PrintErrors(errors, config)
+	eccerror.PrintErrors(errors, report)
 
 	config.Logger.Verbose("%d files checked", len(filePaths))
 

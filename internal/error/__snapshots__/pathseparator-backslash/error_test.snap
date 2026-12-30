@@ -53,3 +53,22 @@
 9 errors found[33;0m
 
 ---
+
+[TestFormatErrors/junit - 1]
+<testsuite name="editorconfig-checker" tests="5" failures="4">
+  <testcase classname="editorconfig-checker" name="some/path" file="some/path"></testcase>
+  <testcase classname="editorconfig-checker" name="/proc/cpuinfo" file="/proc/cpuinfo">
+    <failure>1: WRONG&#xA;</failure>
+  </testcase>
+  <testcase classname="editorconfig-checker" name="/proc/cpuinfoNOT" file="/proc/cpuinfoNOT">
+    <failure>1: WRONG&#xA;</failure>
+  </testcase>
+  <testcase classname="editorconfig-checker" name="some/other/path" file="some/other/path">
+    <failure>WRONG&#xA;1: WRONG&#xA;</failure>
+  </testcase>
+  <testcase classname="editorconfig-checker" name="some/file/with/consecutive/errors" file="some/file/with/consecutive/errors">
+    <failure>file-level error&#xA;1-2: message kind one&#xA;4: message kind one&#xA;5: message kind two&#xA;6: message kind one&#xA;</failure>
+  </testcase>
+</testsuite>
+
+---

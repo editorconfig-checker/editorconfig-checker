@@ -195,11 +195,11 @@ OPTIONS:
   -exclude string
         a regex which files should be excluded from checking - needs to be a valid regular expression. Combine patterns with | (pipe): -exclude "vendor|testdata"
   -f value
-        specify the output format: default, codeclimate, gcc, github-actions (default default)
+        specify the output format: default, codeclimate, gcc, github-actions, junit (default default)
   -fix
         fix supported EditorConfig violations before checking
   -format value
-        specify the output format: default, codeclimate, gcc, github-actions (default default)
+        specify the output format: default, codeclimate, gcc, github-actions, junit (default default)
   -h  print the help
   -help
         print the help
@@ -252,6 +252,9 @@ The following output formats are supported:
   `<file>:<line>:<column>: <type>: <message>`
 - **github-actions**: The format used by GitHub Actions <br/>
   `::error file=<file>,line=<startingLine>,endLine=<endingLine>::<message>`
+- **junit**: Write a JUnit XML report with one test case per checked file.
+  Each failing file lists its violations in a single failure. Diagnostics go to stderr.
+  For example, use `editorconfig-checker -format junit > report.xml` in GitLab CI.
 - **codeclimate**: The [Code Climate](https://github.com/codeclimate/platform/blob/master/spec/analyzers/SPEC.md#data-types) json format used for [custom quality reports](https://docs.gitlab.com/ee/ci/testing/code_quality.html#implement-a-custom-tool) in GitLab CI
   ```json
   [
