@@ -330,6 +330,12 @@ func (c *Config) CachedExcludesAsRegexp() (*regexp.Regexp, error) {
 		rawRegexp := c.GetExcludesAsRegularExpression()
 		re, err := regexp.Compile(rawRegexp)
 		if err != nil {
+			// err describes the joined regexp, so name the pattern that is invalid on its own
+			for _, pattern := range c.Exclude {
+				if _, patternErr := regexp.Compile(pattern); patternErr != nil {
+					return nil, fmt.Errorf("invalid exclude pattern %q: %w", pattern, patternErr)
+				}
+			}
 			return nil, err
 		}
 		c.excludeRegexp = re

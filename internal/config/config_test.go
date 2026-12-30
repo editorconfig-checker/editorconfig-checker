@@ -100,6 +100,18 @@ func TestGetExcludesAsRegularExpression(t *testing.T) {
 	check("testfiles/example.txt", true)
 }
 
+func TestCachedExcludesAsRegexpNamesInvalidPattern(t *testing.T) {
+	for pattern, want := range map[string]string{
+		"*.md":   "invalid exclude pattern \"*.md\": error parsing regexp: missing argument to repetition operator: `*`",
+		"(build": "invalid exclude pattern \"(build\": error parsing regexp: missing closing ): `(build`",
+	} {
+		c := Config{Exclude: []string{"testdata", pattern}}
+		if _, err := c.CachedExcludesAsRegexp(); err == nil || err.Error() != want {
+			t.Errorf("Exclude %q: got error %v, want %s", pattern, err, want)
+		}
+	}
+}
+
 func TestMerge(t *testing.T) {
 	modifiedConfig := NewConfig([]string{"../../.editorconfig-checker.json"})
 
