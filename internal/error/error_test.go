@@ -2,6 +2,7 @@ package error
 
 import (
 	"bytes"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"os"
@@ -407,6 +408,28 @@ func TestPrintErrorsAsGHAEscapesWorkflowCommand(t *testing.T) {
 
 	if buffer.String() != expected {
 		t.Errorf("unexpected github-actions output\nwant: %q\ngot:  %q", expected, buffer.String())
+	}
+}
+
+func TestJUnitUnavailableWorkingDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "checked.txt")
+	var output bytes.Buffer
+	cfg := config.NewConfig(nil)
+	cfg.Format = outputformat.JUnit
+	cfg.Logger.SetWriter(&output)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	if err := os.Remove(dir); err != nil {
+		t.Skipf("cannot remove working directory: %v", err)
+	}
+
+	PrintErrors([]ValidationErrors{{FilePath: path}}, *cfg)
+	var suite junitSuite
+	if err := xml.Unmarshal(output.Bytes(), &suite); err != nil {
+		t.Fatal(err)
+	}
+	if len(suite.Cases) != 1 || suite.Cases[0].Name != path || suite.Cases[0].File != path {
+		t.Fatalf("expected original path %q, got %+v", path, suite.Cases)
 	}
 }
 
