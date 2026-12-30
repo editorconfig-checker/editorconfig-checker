@@ -85,6 +85,17 @@ func AddToFiles(filePaths []string, filePath string, config config.Config) ([]st
 		return filePaths, nil
 	}
 
+	if config.Include != nil {
+		relativePath, err := GetRelativePath(filepath.Clean(filePath))
+		if err != nil {
+			return filePaths, err
+		}
+		if !config.Include.MatchString(relativePath) {
+			config.Logger.Verbose("Not adding %s to be checked, it does not match Include", filePath)
+			return filePaths, nil
+		}
+	}
+
 	contentType, err := GetContentType(filePath)
 	if err != nil {
 		if !isNotExist(err) {

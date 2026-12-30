@@ -133,6 +133,7 @@ type Config struct {
 	IgnoreDefaults      bool
 	SpacesAfterTabs     bool
 	NoColor             bool
+	Include             *regexp.Regexp `json:",omitempty"`
 	Exclude             []string
 	AllowedContentTypes []string
 	PassedFiles         []string
@@ -258,6 +259,10 @@ func (c *Config) Merge(config Config) {
 		c.Path = config.Path
 	}
 
+	if config.Include != nil && config.Include.String() != "" {
+		c.Include = config.Include
+	}
+
 	if len(config.Exclude) != 0 {
 		c.Exclude = append(c.Exclude, config.Exclude...)
 	}
@@ -368,6 +373,7 @@ func (c Config) Save(version string) error {
 		IgnoreDefaults      bool
 		SpacesAfterTabs     bool
 		NoColor             bool
+		Include             string
 		Exclude             []string
 		AllowedContentTypes []string
 		PassedFiles         []string

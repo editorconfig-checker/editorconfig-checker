@@ -313,6 +313,7 @@ The `$schema` property is an optional field for specifying the JSON Schema and i
 | `IgnoreDefaults` | bool | `false` | Ignore the [default exclude patterns](#default-excludes) |
 | `SpacesAfterTabs` | bool | `false` | Allow spaces after tabs in indentation (mixed indentation). When `false`, spaces following tabs are flagged as errors |
 | `NoColor` | bool | `false` | Disable colored output |
+| `Include` | string | `""` | Only check files whose relative paths match this regular expression. An empty pattern allows all paths |
 | `Exclude` | string[] | `[]` | Regular expressions for files to exclude from checking |
 | `AllowedContentTypes` | string[] | `[]` | Additional content types to check (added to the defaults listed below) |
 | `PassedFiles` | string[] | `[]` | Explicit list of files, directories, or shell-style glob patterns (e.g. `src/*.go`) to check. When set, only these paths are checked instead of auto-discovering files from the working directory or git. Glob patterns that don't match any file are left as-is so a subsequent content-type check surfaces the missing path |
@@ -337,6 +338,21 @@ By default, the allowed_content_types are:
 1. `application/octet-stream`
 
 `application/octet-stream` is needed as a fallback when no content type could be determined. You can add additional accepted content types with the `allowed_content_types` key. But the default ones don't get removed.
+
+### Selecting files by path
+
+Use `Include` to check specific file types at any directory depth. This example selects YAML and Python files outside `generated` directories.
+
+```json
+{
+  "Include": "\\.(yml|yaml|py)$",
+  "Exclude": ["(^|/)generated/"]
+}
+```
+
+The pattern matches file paths relative to the working directory with `/` as the separator.
+It filters both automatically discovered files and paths supplied through `PassedFiles` or the command line.
+[Exclusions](#excluding-paths) and content type checks still apply. Use `--dry-run` to see the selected files.
 
 ## Excluding
 
