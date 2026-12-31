@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/gabriel-vasile/mimetype"
@@ -113,7 +114,8 @@ func hasGlobMeta(path string) bool {
 		case '*', '?', '[':
 			return true
 		case '\\':
-			if i+1 < len(path) {
+			// On Windows a backslash is a path separator, not an escape.
+			if runtime.GOOS != "windows" && i+1 < len(path) {
 				i++
 			}
 		}
