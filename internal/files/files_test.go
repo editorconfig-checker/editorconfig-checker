@@ -417,6 +417,44 @@ func TestHasGlobMetaSkipsEscapedMetachars(t *testing.T) {
 	}
 }
 
+func TestHasGlobMetaAfterWindowsSeparator(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("backslash is only a path separator on Windows")
+	}
+	cases := []struct {
+		path string
+		want bool
+	}{
+		{`src\*.go`, true},
+		{`src\?.go`, true},
+		{`src\[ab].go`, true},
+		{`src\a.go`, false},
+		{`src\`, false},
+	}
+	for _, tc := range cases {
+		if got := hasGlobMeta(tc.path); got != tc.want {
+			t.Errorf("hasGlobMeta(%q): got %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}
+
+func TestResolvePassedFileGlobAfterSeparator(t *testing.T) {
+	tmp := t.TempDir()
+	want := filepath.Join(tmp, "a.go")
+	if err := os.WriteFile(want, []byte("package a\n"), 0o644); err != nil {
+		t.Fatalf("setup writefile: %v", err)
+	}
+
+	// On Windows the metacharacter directly follows a backslash here.
+	got, err := resolvePassedFile(filepath.Join(tmp, "*.go"))
+	if err != nil {
+		t.Fatalf("resolvePassedFile(glob): unexpected error %s", err.Error())
+	}
+	if !reflect.DeepEqual(got, []string{want}) {
+		t.Errorf("resolvePassedFile(glob): expected %q, got %q", want, got)
+	}
+}
+
 func TestResolvePassedFileInvalidPatternErrors(t *testing.T) {
 	_, err := resolvePassedFile("nonexistent-[unclosed")
 	if err == nil {
